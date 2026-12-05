@@ -25,6 +25,8 @@ class StoreDonationRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'integer', 'min:10000', 'max:1000000000'],
+            'payment_method' => ['required', 'string', 'in:bank_transfer,qris,ewallet'],
+            'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'donor_name' => [$this->user() ? 'nullable' : 'required', 'string', 'max:100'],
             'donor_email' => [$this->user() ? 'nullable' : 'required', 'email', 'max:255'],
             'message' => ['nullable', 'string', 'max:500'],
@@ -42,6 +44,12 @@ class StoreDonationRequest extends FormRequest
             'amount.integer' => 'Nominal donasi harus berupa angka.',
             'amount.min' => 'Minimal donasi Rp 10.000.',
             'amount.max' => 'Maksimal donasi Rp 1.000.000.000.',
+            'payment_method.required' => 'Metode pembayaran wajib dipilih.',
+            'payment_method.in' => 'Metode pembayaran tidak valid.',
+            'payment_proof.required' => 'Bukti transfer wajib diunggah.',
+            'payment_proof.file' => 'Bukti transfer harus berupa file.',
+            'payment_proof.mimes' => 'Bukti transfer harus berformat JPG, PNG, WEBP, atau PDF.',
+            'payment_proof.max' => 'Ukuran bukti transfer maksimal 5 MB.',
             'donor_name.required' => 'Nama donatur wajib diisi.',
             'donor_name.max' => 'Nama donatur maksimal 100 karakter.',
             'donor_email.required' => 'Email donatur wajib diisi.',
@@ -58,6 +66,8 @@ class StoreDonationRequest extends FormRequest
     {
         return [
             'amount' => 'nominal donasi',
+            'payment_method' => 'metode pembayaran',
+            'payment_proof' => 'bukti transfer',
             'donor_name' => 'nama donatur',
             'donor_email' => 'email donatur',
             'message' => 'pesan atau doa',

@@ -43,6 +43,29 @@ class AdminDataTest extends TestCase
             ->assertDontSee('Sarah Wijaya');
     }
 
+    public function test_only_admins_can_download_donation_payment_proofs(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $donor = User::factory()->create();
+        $program = Program::create($this->programData());
+        $proof = UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf');
+        $proofPath = $proof->store('donation-proofs', 'local');
+        $donation = Donation::create($this->donationData($program, $donor, 'INV-PROOF') + [
+            'payment_proof' => $proofPath,
+        ]);
+
+        $this->get(route('admin.donations.proof', $donation))->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.donations.proof', $donation))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('admin.donations.proof', $donation))
+            ->assertDownload();
+    }
+
     public function test_admin_can_update_and_delete_a_program_without_donations(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);

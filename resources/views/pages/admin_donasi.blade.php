@@ -43,6 +43,7 @@
                     <th>Nama Donatur</th>
                     <th>Program</th>
                     <th>Nominal</th>
+                    <th>Pembayaran</th>
                     <th>Tanggal</th>
                     <th>Status &amp; Aksi</th>
                 </tr>
@@ -59,6 +60,23 @@
                         </td>
                         <td>{{ $donation->program->title }}</td>
                         <td><strong>{{ \App\Models\Program::rupiah($donation->amount) }}</strong></td>
+                        <td>
+                            @php
+                                $paymentLabels = [
+                                    'bank_transfer' => 'Transfer Bank',
+                                    'qris' => 'QRIS',
+                                    'ewallet' => 'E-Wallet',
+                                ];
+                            @endphp
+                            <strong>{{ $paymentLabels[$donation->payment_method] ?? '-' }}</strong>
+                            @if($donation->payment_proof)
+                                <a class="d-block" href="{{ route('admin.donations.proof', $donation) }}">
+                                    Lihat bukti
+                                </a>
+                            @else
+                                <small class="d-block text-muted">Bukti belum tersedia</small>
+                            @endif
+                        </td>
                         <td>{{ $donation->created_at->locale('id')->isoFormat('D MMM YYYY') }}</td>
                         <td>
                             @if($donation->status === \App\Models\Donation::STATUS_PENDING)
@@ -84,7 +102,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-center">Belum ada transaksi yang cocok.</td></tr>
+                    <tr><td colspan="7" class="text-center">Belum ada transaksi yang cocok.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -11,13 +11,18 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'program_id', 'user_id', 'invoice', 'donor_name', 'donor_email',
-    'amount', 'message', 'is_anonymous', 'status', 'paid_at',
+    'amount', 'message', 'is_anonymous', 'payment_method', 'payment_proof',
+    'status', 'paid_at',
 ])]
 class Donation extends Model
 {
     public const STATUS_PENDING = 'pending';
     public const STATUS_SUCCESS = 'success';
     public const STATUS_FAILED = 'failed';
+
+    public const PAYMENT_BANK_TRANSFER = 'bank_transfer';
+    public const PAYMENT_QRIS = 'qris';
+    public const PAYMENT_EWALLET = 'ewallet';
 
     protected function casts(): array
     {

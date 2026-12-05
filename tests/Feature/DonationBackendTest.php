@@ -6,6 +6,8 @@ use App\Models\Donation;
 use App\Models\Program;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DonationBackendTest extends TestCase
@@ -32,23 +34,29 @@ class DonationBackendTest extends TestCase
 
     public function test_guest_can_create_a_pending_donation(): void
     {
+        Storage::fake('local');
         $program = Program::create($this->programData());
 
         $this->post(route('donasi.store', $program->id), [
             'amount' => '100.000',
             'donor_name' => 'Donatur Tamu',
             'donor_email' => 'tamu@example.com',
+            'payment_method' => Donation::PAYMENT_BANK_TRANSFER,
+            'payment_proof' => UploadedFile::fake()->create('bukti-transfer.pdf', 100, 'application/pdf'),
             'is_anonymous' => '1',
         ])->assertRedirect(route('program.show', $program->id));
 
+        $donation = Donation::firstOrFail();
         $this->assertDatabaseHas('donations', [
             'program_id' => $program->id,
             'user_id' => null,
             'donor_name' => 'Donatur Tamu',
             'amount' => 100000,
             'is_anonymous' => true,
+            'payment_method' => Donation::PAYMENT_BANK_TRANSFER,
             'status' => Donation::STATUS_PENDING,
         ]);
+        Storage::disk('local')->assertExists($donation->payment_proof);
     }
 
     public function test_registration_persists_a_donor_account_with_a_hashed_password(): void
