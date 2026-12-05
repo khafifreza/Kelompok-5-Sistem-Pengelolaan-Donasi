@@ -14,6 +14,7 @@ class DonationController extends Controller
         $validated = $request->validated();
 
         $user = $request->user();
+        $paymentProof = $request->file('payment_proof')->store('donation-proofs', 'local');
 
         $donation = Donation::create([
             'program_id' => $program->id,
@@ -24,6 +25,8 @@ class DonationController extends Controller
             'amount' => $validated['amount'],
             'message' => $validated['message'] ?? null,
             'is_anonymous' => $request->boolean('is_anonymous'),
+            'payment_method' => $validated['payment_method'],
+            'payment_proof' => $paymentProof,
             'status' => Donation::STATUS_PENDING,
         ]);
 

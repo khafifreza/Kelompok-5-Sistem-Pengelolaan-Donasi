@@ -49,7 +49,7 @@
             <h2>Donasi untuk: {{ $program['title'] }}</h2>
         </div>
         
-        <form method="POST" action="{{ route('donasi.store', $program['id']) }}">
+        <form method="POST" action="{{ route('donasi.store', $program['id']) }}" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="_form" value="donation">
             @if(old('_form') === 'donation' && $errors->any())
@@ -71,6 +71,28 @@
                 <small class="form-hint">Minimal Rp 10.000</small>
                 @error('amount')
                     <small class="text-danger" id="donation-amount-error" role="alert">{{ $message }}</small>
+                @enderror
+            </div>
+
+            <div class="form-group">
+                <label>Metode Pembayaran</label>
+                <select name="payment_method" class="form-select-custom" required>
+                    <option value="">Pilih metode pembayaran</option>
+                    <option value="bank_transfer" @selected(old('payment_method') === 'bank_transfer')>Transfer Bank</option>
+                    <option value="qris" @selected(old('payment_method') === 'qris')>QRIS</option>
+                    <option value="ewallet" @selected(old('payment_method') === 'ewallet')>E-Wallet</option>
+                </select>
+                @error('payment_method')
+                    <small class="text-danger" role="alert">{{ $message }}</small>
+                @enderror
+            </div>
+
+            <div class="form-group">
+                <label>Bukti Transfer / Pembayaran</label>
+                <input type="file" name="payment_proof" class="form-control-custom" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                <small class="form-hint">JPG, PNG, WEBP, atau PDF, maksimal 5 MB</small>
+                @error('payment_proof')
+                    <small class="text-danger" role="alert">{{ $message }}</small>
                 @enderror
             </div>
 

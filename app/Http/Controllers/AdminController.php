@@ -58,6 +58,13 @@ class AdminController extends Controller
         return view('pages.admin_donasi', compact('donations', 'search', 'status'));
     }
 
+    public function paymentProof(Donation $donation)
+    {
+        abort_unless($donation->payment_proof, 404);
+
+        return Storage::disk('local')->download($donation->payment_proof);
+    }
+
     public function program(Request $request): View
     {
         $querySearch = $request->query('q');

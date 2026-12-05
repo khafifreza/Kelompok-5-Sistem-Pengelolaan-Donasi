@@ -28,6 +28,7 @@ Route::get('/donatur', [HomeController::class, 'donatur'])->middleware('auth')->
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('dashboard');
     Route::get('/donasi', [AdminController::class, 'donasi'])->name('donasi');
+    Route::get('/donasi/{donation}/bukti', [AdminController::class, 'paymentProof'])->name('donations.proof');
     Route::get('/program', [AdminController::class, 'program'])->name('program');
     Route::get('/penyaluran', [AdminController::class, 'penyaluran'])->name('penyaluran');
     Route::get('/donatur', [AdminController::class, 'donatur'])->name('donatur');
