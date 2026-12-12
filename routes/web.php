@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DonationController;
+use App\Http\Controllers\DonationPaymentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProgramController;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +15,15 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/program', [ProgramController::class, 'index'])->name('program.index');
 Route::get('/program/{id}', [ProgramController::class, 'show'])->name('program.show');
 Route::post('/program/{id}/donasi', [DonationController::class, 'store'])->name('donasi.store');
+Route::get('/donasi/{donation}/pembayaran', [DonationController::class, 'checkout'])
+    ->middleware('signed')
+    ->name('donasi.checkout');
+Route::post('/donasi/{donation}/bukti-pembayaran', [DonationPaymentController::class, 'storeProof'])
+    ->middleware('signed')
+    ->name('donasi.proof.store');
+Route::post('/donasi/{donation}/ulasan', [DonationPaymentController::class, 'storeReview'])
+    ->middleware('signed')
+    ->name('donasi.reviews.store');
 
 // Auth
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -36,5 +46,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::post('/program', [AdminController::class, 'storeProgram'])->name('programs.store');
     Route::put('/program/{program}', [AdminController::class, 'updateProgram'])->name('programs.update');
     Route::delete('/program/{program}', [AdminController::class, 'destroyProgram'])->name('programs.destroy');
+    Route::get('/donasi/{donation}/bukti', [AdminController::class, 'donationProof'])->name('donations.proof');
     Route::patch('/donasi/{donation}', [AdminController::class, 'updateDonation'])->name('donations.update');
+    Route::post('/penyaluran', [AdminController::class, 'storeDistribution'])->name('distributions.store');
+    Route::delete('/penyaluran/{distribution}', [AdminController::class, 'destroyDistribution'])->name('distributions.destroy');
 });

@@ -13,7 +13,7 @@
     <div class="stat-card">
         <div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
         <div>
-            <small>Menunggu Konfirmasi</small>
+            <small>Masih Menunggu</small>
             <strong>{{ $stats['pending_count'] }}</strong>
         </div>
     </div>
@@ -35,7 +35,7 @@
 
 <div class="quick-actions">
     <a href="{{ route('admin.program') }}" class="quick-action-btn"><i class="bi bi-plus-circle"></i><span>Kelola Program</span></a>
-    <a href="{{ route('admin.donasi') }}" class="quick-action-btn"><i class="bi bi-check-circle"></i><span>Konfirmasi Donasi</span></a>
+    <a href="{{ route('admin.donasi') }}" class="quick-action-btn"><i class="bi bi-wallet2"></i><span>Kelola Donasi</span></a>
     <a href="{{ route('admin.donatur') }}" class="quick-action-btn"><i class="bi bi-people"></i><span>Data Donatur</span></a>
     <a href="{{ route('admin.laporan') }}" class="quick-action-btn"><i class="bi bi-bar-chart"></i><span>Lihat Laporan</span></a>
 </div>
@@ -69,7 +69,9 @@
                                     @if($donation->status === \App\Models\Donation::STATUS_SUCCESS)
                                         <span class="status-badge berhasil">Berhasil</span>
                                     @elseif($donation->status === \App\Models\Donation::STATUS_PENDING)
-                                        <span class="status-badge pending">Menunggu</span>
+                                        <span class="status-badge pending">
+                                            {{ $donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS ? 'Menunggu pembayaran' : 'Menunggu verifikasi' }}
+                                        </span>
                                     @else
                                         <span class="badge text-bg-danger">Gagal</span>
                                     @endif

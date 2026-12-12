@@ -30,7 +30,7 @@
             </li>
             <li>
                 <a href="{{ route('admin.donasi') }}" class="{{ request()->routeIs('admin.donasi') ? 'active' : '' }}">
-                    <i class="bi bi-wallet2"></i> Donasi Masuk <span class="badge-notification">5</span>
+                    <i class="bi bi-wallet2"></i> Donasi Masuk
                 </a>
             </li>
             <li>
@@ -54,29 +54,24 @@
                 </a>
             </li>
         </ul>
+        <div class="sidebar-footer">
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="sidebar-logout">
+                    <i class="bi bi-box-arrow-right"></i>
+                    <span>Logout</span>
+                </button>
+            </form>
+        </div>
     </div>
 
     <!-- Main Content -->
     <div class="main-content">
         <div class="top-bar">
-            <div>
-                <div class="breadcrumb-custom">Panel Administrasi</div>
-                <div class="date-display" style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">
-                    {{ \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}
-                </div>
-                <h1 class="page-title">Selamat datang, {{ auth()->user()->name }}</h1>
-            </div>
-            <div class="user-profile-admin">
-                <div class="user-info-admin text-end">
-                    <strong>{{ auth()->user()->name }}</strong>
-                    <small>Admin</small>
-                </div>
-                <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</div>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="btn btn-ghost btn-sm">Logout</button>
-                </form>
-            </div>
+            <button class="admin-menu-toggle" type="button" aria-label="Buka navigasi" onclick="toggleAdminMenu()">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="breadcrumb-custom mb-0">Panel Administrasi</div>
         </div>
 
         @if(session('success'))
@@ -90,6 +85,11 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function toggleAdminMenu() {
+        document.querySelector('.sidebar').classList.toggle('open');
+    }
+</script>
 @yield('scripts')
 </body>
 </html>

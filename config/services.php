@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'donation_bank' => [
+        'name' => env('DONATION_BANK_NAME'),
+        'account_number' => env('DONATION_BANK_ACCOUNT_NUMBER'),
+        'account_name' => env('DONATION_BANK_ACCOUNT_NAME'),
+    ],
+
 ];

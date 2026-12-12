@@ -27,22 +27,32 @@
         </div>
         <div class="history-section">
             <div class="history-header">
-                <div><h2>Riwayat Donasi Saya</h2><p>Semua kontribusi dan status pembayarannu.</p></div>
-                <select class="status-filter"><option>Semua Status</option><option>Berhasil</option><option>Pending</option></select>
+                <div><h2>Riwayat Donasi Saya</h2><p>Semua kontribusi dan status pembayarannya.</p></div>
             </div>
             <div class="table-wrapper">
                 <table>
-                    <thead><tr><th>TANGGAL</th><th>PROGRAM</th><th>NOMINAL</th><th>STATUS</th></tr></thead>
+                    <thead><tr><th>TANGGAL</th><th>PROGRAM</th><th>NOMINAL</th><th>STATUS</th><th>AKSI</th></tr></thead>
                     <tbody>
                         @forelse($donations as $d)
                         <tr>
                             <td>{{ $d['date'] }}</td>
                             <td>{{ $d['program'] }}</td>
                             <td>{{ $d['amount'] }}</td>
-                            <td><span class="status-badge {{ strtolower($d['status']) }}">{{ $d['status'] }}</span></td>
+                            <td><span class="status-badge {{ $d['status_class'] }}">{{ $d['status'] }}</span></td>
+                            <td>
+                                @if($d['payment_url'])
+                                    <a class="btn btn-primary btn-sm" href="{{ $d['payment_url'] }}">{{ $d['payment_action'] }}</a>
+                                @elseif($d['review_url'])
+                                    <a class="btn btn-outline-custom btn-sm" href="{{ $d['review_url'] }}">Beri ulasan</a>
+                                @elseif($d['status'] === 'Berhasil')
+                                    <span class="text-muted small">Selesai</span>
+                                @else
+                                    <span class="text-muted small">-</span>
+                                @endif
+                            </td>
                         </tr>
                         @empty
-                        <tr><td colspan="4" class="text-center">Belum ada riwayat donasi.</td></tr>
+                        <tr><td colspan="5" class="text-center">Belum ada riwayat donasi.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

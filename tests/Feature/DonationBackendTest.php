@@ -6,6 +6,10 @@ use App\Models\Donation;
 use App\Models\Program;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -29,32 +33,126 @@ class DonationBackendTest extends TestCase
 
         $this->get(route('program.show', $activeProgram->id))
             ->assertOk()
-            ->assertSee($activeProgram->description);
+            ->assertSee($activeProgram->description)
+            ->assertSee('Transfer Bank')
+            ->assertSee('GoPay')
+            ->assertSee('ShopeePay')
+            ->assertSee('Kartu Kredit/Debit')
+            ->assertDontSee('QRIS');
     }
 
-    public function test_guest_can_create_a_pending_donation(): void
+    public function test_guest_donation_stays_pending_and_shows_midtrans_payment_options(): void
     {
+        $this->configureMidtrans();
+        Http::preventStrayRequests();
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-token-123',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-123',
+            ], 201),
+        ]);
         Storage::fake('local');
         $program = Program::create($this->programData());
 
-        $this->post(route('donasi.store', $program->id), [
+        $response = $this->post(route('donasi.store', $program->id), [
             'amount' => '100.000',
             'donor_name' => 'Donatur Tamu',
             'donor_email' => 'tamu@example.com',
             'payment_method' => Donation::PAYMENT_BANK_TRANSFER,
             'payment_proof' => UploadedFile::fake()->create('bukti-transfer.pdf', 100, 'application/pdf'),
             'is_anonymous' => '1',
-        ])->assertRedirect(route('program.show', $program->id));
+            'payment_preference' => 'gopay',
+        ]);
 
+        $donation = Donation::firstOrFail();
+        $response->assertRedirect()
+            ->assertSessionHas('success', "Donasi {$donation->invoice} tercatat. Silakan lanjutkan pembayaran.");
         $donation = Donation::firstOrFail();
         $this->assertDatabaseHas('donations', [
             'program_id' => $program->id,
             'user_id' => null,
             'donor_name' => 'Donatur Tamu',
             'amount' => 100000,
+            'payment_method' => Donation::PAYMENT_METHOD_MIDTRANS,
             'is_anonymous' => true,
             'payment_method' => Donation::PAYMENT_BANK_TRANSFER,
             'status' => Donation::STATUS_PENDING,
+            'midtrans_status' => 'pending',
+            'midtrans_payment_preference' => 'gopay',
+            'midtrans_snap_token' => 'snap-token-123',
+        ]);
+        $this->assertNull($donation->paid_at);
+        $this->assertSame('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-123', $donation->fresh()->midtrans_redirect_url);
+
+        $checkoutUrl = $response->headers->get('Location');
+        $this->get($checkoutUrl)
+            ->assertOk()
+            ->assertSee('Pembayaran donasi')
+            ->assertSee('Menunggu pembayaran')
+            ->assertSee('GoPay')
+            ->assertDontSee('QRIS')
+            ->assertSee('Lanjutkan pembayaran')
+            ->assertDontSee('Simulasi')
+            ->assertDontSee('Demo');
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://app.sandbox.midtrans.com/snap/v1/transactions'
+            && data_get($request->data(), 'transaction_details.gross_amount') === 100000
+            && data_get($request->data(), 'enabled_payments') === ['gopay']
+            && data_get($request->data(), 'transaction_details.order_id') === $donation->midtrans_order_id);
+    }
+
+    public function test_unavailable_payment_preference_is_rejected(): void
+    {
+        $program = Program::create($this->programData());
+
+        $this->post(route('donasi.store', $program->id), [
+            'amount' => '100.000',
+            'donor_name' => 'Donatur Tamu',
+            'donor_email' => 'tamu@example.com',
+            'payment_preference' => 'qris',
+        ])
+            ->assertRedirect()
+            ->assertSessionHasErrors(['payment_preference']);
+
+        $this->assertDatabaseCount('donations', 0);
+    }
+
+    public function test_donation_is_not_created_when_midtrans_is_not_configured(): void
+    {
+        config(['services.midtrans.server_key' => null]);
+        $program = Program::create($this->programData());
+
+        $this->from(route('program.show', $program))
+            ->followingRedirects()
+            ->post(route('donasi.store', $program->id), [
+                '_form' => 'donation',
+                'amount' => '100.000',
+                'donor_name' => 'Donatur Tamu',
+                'donor_email' => 'tamu@example.com',
+            ])
+            ->assertOk()
+            ->assertSee('Pembayaran online belum siap.')
+            ->assertSee('donasi belum tersimpan')
+            ->assertDontSee('Periksa kembali data donasi Anda:');
+
+        $this->assertDatabaseCount('donations', 0);
+    }
+
+    public function test_admin_cannot_mark_donation_successful_without_a_payment_proof(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $program = Program::create($this->programData());
+        $donation = Donation::create($this->donationData($program, null, 'INV-NO-PROOF'));
+
+        $this->actingAs($admin)
+            ->patch(route('admin.donations.update', $donation), ['status' => Donation::STATUS_SUCCESS])
+            ->assertRedirect()
+            ->assertSessionHasErrors('status');
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'status' => Donation::STATUS_PENDING,
+            'paid_at' => null,
         ]);
         Storage::disk('local')->assertExists($donation->payment_proof);
     }
@@ -90,13 +188,21 @@ class DonationBackendTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee($program->title)
-            ->assertDontSee($otherProgram->title);
+            ->assertDontSee($otherProgram->title)
+            ->assertSee('Lanjutkan pembayaran')
+            ->assertDontSee('Beri ulasan');
     }
 
     public function test_only_admins_can_access_admin_routes_and_confirm_pending_donations(): void
     {
+        Storage::fake('local');
         $program = Program::create($this->programData());
-        $donation = Donation::create($this->donationData($program, null, 'INV-PENDING'));
+        $proofPath = UploadedFile::fake()->image('bukti.png')->store('payment-proofs', 'local');
+        $donation = Donation::create($this->donationData($program, null, 'INV-PENDING') + [
+            'payment_proof_path' => $proofPath,
+        ]);
+        Storage::disk('local')->assertExists($proofPath);
+        $this->assertSame($proofPath, $donation->payment_proof_path);
 
         $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
 
@@ -104,7 +210,16 @@ class DonationBackendTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertForbidden();
 
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.donations.proof', $donation))
+            ->assertForbidden();
+
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.donations.proof', $donation))
+            ->assertOk()
+            ->assertDownload('bukti-'.$donation->invoice.'-'.basename($proofPath));
 
         $this->actingAs($admin)
             ->patch(route('admin.donations.update', $donation), ['status' => Donation::STATUS_SUCCESS])
@@ -115,6 +230,10 @@ class DonationBackendTest extends TestCase
             'status' => Donation::STATUS_SUCCESS,
         ]);
         $this->assertNotNull($donation->fresh()->paid_at);
+
+        $this->get(route('program.show', $program->id))
+            ->assertOk()
+            ->assertSee('0.08%');
     }
 
     public function test_admin_can_create_a_program(): void
@@ -163,7 +282,16 @@ class DonationBackendTest extends TestCase
             'donor_email' => $user?->email,
             'amount' => 100000,
             'is_anonymous' => false,
+            'payment_method' => Donation::PAYMENT_METHOD_BANK_TRANSFER,
             'status' => Donation::STATUS_PENDING,
         ];
+    }
+
+    private function configureMidtrans(): void
+    {
+        config([
+            'services.midtrans.server_key' => 'test-server-key',
+            'services.midtrans.snap_base_url' => 'https://app.sandbox.midtrans.com',
+        ]);
     }
 }

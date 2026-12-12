@@ -93,8 +93,18 @@ Tabel pendukung Laravel seperti cache, queue, sesi, dan reset password tidak
 memiliki relasi foreign key domain pada ERD ini. Lihat [tabel dan relasi
 database](docs/database-relations.md) untuk rincian kolom dan indeks.
 
-Donasi baru berstatus `pending`. Admin yang sudah login dapat mengubahnya menjadi
-`success` atau `failed`; konfirmasi pembayaran otomatis mencatat waktu `paid_at`.
+Donasi baru menggunakan Midtrans Snap dan tetap berstatus `pending` sampai
+notifikasi payment gateway yang valid mengonfirmasi pembayaran. Isi
+`MIDTRANS_SERVER_KEY` di `.env`, lalu atur `MIDTRANS_IS_PRODUCTION` ke `true`
+hanya untuk kredensial production. Konfigurasikan URL notifikasi publik Midtrans
+ke `https://<domain-aplikasi>/api/midtrans/notifications`; server lokal perlu
+URL publik agar webhook dapat diterima. Pilihan pembayaran di aplikasi mencakup
+transfer bank, GoPay, ShopeePay, dan kartu kredit/debit. Metode yang benar-benar
+tersedia mengikuti aktivasi akun merchant Midtrans.
+Donatur dapat melanjutkan pembayaran yang masih tertunda dan mengirim satu ulasan
+setelah pembayaran berhasil. Donasi transfer manual lama tetap memerlukan bukti
+dan verifikasi admin.
+
 Akun yang mendaftar mendapat peran `donor`. Untuk memberi akses admin, daftarkan
 akun terlebih dahulu, lalu ubah perannya melalui Tinker:
 
@@ -103,8 +113,8 @@ php artisan tinker --execute="App\Models\User::where('email', 'admin@example.com
 ```
 
 Rute dashboard donatur memerlukan login. Semua rute di bawah `/admin` memerlukan
-login dan peran admin. Integrasi payment gateway belum tersedia; status donasi
-perlu diperbarui oleh admin.
+login dan peran admin. Pembayaran Midtrans tidak dapat ditandai berhasil secara
+manual oleh admin; statusnya diperbarui melalui notifikasi payment gateway.
 
 ## Alur Branch, Pull Request, dan Merge
 

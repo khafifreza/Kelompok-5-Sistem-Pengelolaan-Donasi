@@ -114,7 +114,12 @@
                 </div>
                 <div class="form-group-custom">
                     <label for="create-category">Kategori</label>
-                    <input id="create-category" type="text" name="category" class="form-control-custom" value="{{ old('_form') === 'program-create' ? old('category') : '' }}" required>
+                    <select id="create-category" name="category" class="form-control-custom" required>
+                        <option value="" disabled @selected(old('category') === null || old('category') === '')>Pilih kategori</option>
+                        @foreach($categories as $programCategory)
+                            <option value="{{ $programCategory }}" @selected(old('_form') === 'program-create' && old('category') === $programCategory)>{{ $programCategory }}</option>
+                        @endforeach
+                    </select>
                     @error('category') <small class="text-danger" role="alert">{{ $message }}</small> @enderror
                 </div>
                 <div class="form-group-custom">
@@ -165,7 +170,11 @@
                     </div>
                     <div class="form-group-custom">
                         <label for="edit-category-{{ $program->id }}">Kategori</label>
-                        <input id="edit-category-{{ $program->id }}" type="text" name="category" class="form-control-custom" value="{{ $isEditError ? old('category', $program->category) : $program->category }}" required>
+                        <select id="edit-category-{{ $program->id }}" name="category" class="form-control-custom" required>
+                            @foreach($categories as $programCategory)
+                                <option value="{{ $programCategory }}" @selected(($isEditError ? old('category', $program->category) : $program->category) === $programCategory)>{{ $programCategory }}</option>
+                            @endforeach
+                        </select>
                         @if($isEditError) @error('category') <small class="text-danger" role="alert">{{ $message }}</small> @enderror @endif
                     </div>
                     <div class="form-group-custom">

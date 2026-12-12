@@ -16,13 +16,23 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'user@example.com'],
+        // User::factory(10)->create();
+
+        User::firstOrCreate(
+            ['email' => 'admin@example.com'],
             [
-                'name' => 'Demo User',
-                'phone' => '081234567890',
+                'name' => 'Administrator',
+                'password' => 'Password123!',
+                'role' => User::ROLE_ADMIN,
+            ],
+        );
+
+        User::firstOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'name' => 'Test User',
+                'password' => 'Password123!',
                 'role' => User::ROLE_DONOR,
-                'password' => 'DemoPass123!',
             ],
         );
 
@@ -48,8 +58,57 @@ class DatabaseSeeder extends Seeder
                 'target_amount' => 75000000,
                 'description' => 'Menyediakan layanan kesehatan gratis untuk warga desa.',
             ],
+            [
+                'title' => 'Air Bersih untuk Pulau Terdepan',
+                'category' => 'Lingkungan',
+                'image' => 'https://images.unsplash.com/photo-1542810634-71277d95dcbb?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 95000000,
+                'description' => 'Membangun sumur dan sistem penyaluran air bersih untuk warga pulau terdepan.',
+            ],
+            [
+                'title' => 'Rumah Aman Korban Bencana',
+                'category' => 'Bencana',
+                'image' => 'https://images.unsplash.com/photo-1469571486292-0ba58a3f068b?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 150000000,
+                'description' => 'Memberikan tempat tinggal sementara dan kebutuhan dasar bagi korban bencana.',
+            ],
+            [
+                'title' => 'Beasiswa Anak Berprestasi',
+                'category' => 'Pendidikan',
+                'image' => 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 65000000,
+                'description' => 'Memberikan dukungan biaya sekolah dan buku bagi siswa berprestasi dari keluarga kurang mampu.',
+            ],
+            [
+                'title' => 'Dapur Umum untuk Lansia',
+                'category' => 'Kemanusiaan',
+                'image' => 'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 55000000,
+                'description' => 'Menyalurkan makanan bergizi dan rutin kepada lansia yang hidup sendiri.',
+            ],
+            [
+                'title' => 'Gerobak Usaha Pelaku UMKM',
+                'category' => 'Ekonomi',
+                'image' => 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 45000000,
+                'description' => 'Memberikan bantuan peralatan usaha dan gerobak bagi pelaku UMKM kecil.',
+            ],
+            [
+                'title' => 'Rehabilitasi Difabel Mandiri',
+                'category' => 'Sosial',
+                'image' => 'https://images.unsplash.com/photo-1559234938-b60fff04894d?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 70000000,
+                'description' => 'Menyediakan terapi, alat bantu, dan pelatihan keterampilan untuk penyandang disabilitas.',
+            ],
+            [
+                'title' => 'Penghijauan Wilayah Rawan Banjir',
+                'category' => 'Lingkungan',
+                'image' => 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
+                'target_amount' => 60000000,
+                'description' => 'Menanam pohon dan membangun ruang hijau untuk mengurangi risiko banjir.',
+            ],
         ] as $program) {
-            Program::firstOrCreate(
+            Program::updateOrCreate(
                 ['title' => $program['title']],
                 $program + ['status' => Program::STATUS_ACTIVE],
             );

@@ -12,7 +12,7 @@ class AuthController extends Controller
     // Rute GET tetap ada (dipakai middleware `auth`) dan mengarahkan ke beranda.
     public function showLogin()
     {
-        return redirect()->route('home')->with('open_modal', 'loginRoleModal');
+        return redirect()->route('home')->with('open_modal', 'loginModal');
     }
 
     public function processLogin(Request $request)
@@ -20,16 +20,12 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
-            'role' => ['required', 'in:admin,donor'],
-        ], [
-            'role.required' => 'Pilih jenis akun untuk masuk.',
-            'role.in' => 'Jenis akun yang dipilih tidak valid.',
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()
-                ->withErrors(['email' => 'Email, kata sandi, atau jenis akun salah.'])
-                ->onlyInput('email', 'role', '_form')
+                ->withErrors(['email' => 'Email atau kata sandi salah.'])
+                ->onlyInput('email', '_form')
                 ->with('open_modal', 'loginModal');
         }
 
@@ -54,6 +50,8 @@ class AuthController extends Controller
             'phone' => ['required', 'regex:/^[0-9+\s\-]{9,20}$/'],
             'password' => ['required', 'string', 'min:8'],
         ], [
+            'name.required' => 'nama wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah terdaftar.',
             'phone.regex' => 'Nomor WhatsApp tidak valid.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
@@ -64,7 +62,7 @@ class AuthController extends Controller
 
         return redirect()
             ->route('home')
-            ->with('open_modal', 'loginRoleModal')
+            ->with('open_modal', 'loginModal')
             ->with('success', 'Pendaftaran berhasil. Silakan masuk dengan akun Anda.');
     }
 
