@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProgramRequest;
+use App\Models\Distribution;
 use App\Models\Donation;
 use App\Models\Program;
 use App\Models\User;
@@ -12,6 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
@@ -58,6 +61,21 @@ class AdminController extends Controller
         return view('pages.admin_donasi', compact('donations', 'search', 'status'));
     }
 
+    public function donationProof(Donation $donation): StreamedResponse
+    {
+        $proofPath = $donation->getRawOriginal('payment_proof_path');
+
+        abort_unless(
+            is_string($proofPath) && Storage::disk('local')->exists($proofPath),
+            404,
+        );
+
+        return Storage::disk('local')->download(
+            $proofPath,
+            'bukti-'.$donation->invoice.'-'.basename($proofPath),
+        );
+    }
+
     public function program(Request $request): View
     {
         $querySearch = $request->query('q');
@@ -65,7 +83,7 @@ class AdminController extends Controller
         $status = $request->query('status');
         $queryCategory = $request->query('category');
         $category = is_string($queryCategory) ? trim($queryCategory) : '';
-        $categories = Program::query()->distinct()->orderBy('category')->pluck('category');
+        $categories = Program::CATEGORIES;
 
         $programs = Program::query()
             ->withRaised()
@@ -75,7 +93,7 @@ class AdminController extends Controller
                 in_array($status, [Program::STATUS_ACTIVE, Program::STATUS_CLOSED], true),
                 fn ($query) => $query->where('status', $status),
             )
-            ->when($category !== '' && $categories->contains($category), fn ($query) => $query->where('category', $category))
+            ->when($category !== '' && in_array($category, $categories, true), fn ($query) => $query->where('category', $category))
             ->latest()
             ->paginate(10)
             ->withQueryString();
@@ -83,9 +101,104 @@ class AdminController extends Controller
         return view('pages.admin_program', compact('programs', 'categories', 'search', 'status', 'category'));
     }
 
-    public function penyaluran(): View
+    public function penyaluran(Request $request): View
     {
-        return view('pages.admin_penyaluran');
+        $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
+        $programId = $request->query('program');
+        $programId = is_string($programId) && ctype_digit($programId) ? (int) $programId : null;
+
+        $distributions = Distribution::query()
+            ->with('program')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('recipient_name', 'like', "%{$search}%")
+                        ->orWhere('notes', 'like', "%{$search}%")
+                        ->orWhereHas('program', fn ($programQuery) => $programQuery->where('title', 'like', "%{$search}%"));
+                });
+            })
+            ->when($programId !== null, fn ($query) => $query->where('program_id', $programId))
+            ->latest('distributed_at')
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        $programs = Program::query()
+            ->withRaised()
+            ->withSum('distributions', 'amount')
+            ->orderBy('title')
+            ->get();
+        $successfulAmount = (int) Donation::success()->sum('amount');
+        $distributedAmount = (int) Distribution::sum('amount');
+
+        $stats = [
+            'successful_amount' => $successfulAmount,
+            'distributed_amount' => $distributedAmount,
+            'available_amount' => max(0, $successfulAmount - $distributedAmount),
+        ];
+
+        return view('pages.admin_penyaluran', compact('distributions', 'programs', 'stats', 'search', 'programId'));
+    }
+
+    public function storeDistribution(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'program_id' => ['required', 'exists:programs,id'],
+            'recipient_name' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'integer', 'min:1'],
+            'distributed_at' => ['required', 'date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'proof' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'program_id.required' => 'Program bantuan wajib dipilih.',
+            'program_id.exists' => 'Program bantuan tidak ditemukan.',
+            'recipient_name.required' => 'Nama penerima wajib diisi.',
+            'recipient_name.max' => 'Nama penerima maksimal 255 karakter.',
+            'amount.required' => 'Nominal penyaluran wajib diisi.',
+            'amount.integer' => 'Nominal penyaluran harus berupa angka.',
+            'amount.min' => 'Nominal penyaluran minimal Rp 1.',
+            'distributed_at.required' => 'Tanggal penyaluran wajib diisi.',
+            'distributed_at.date' => 'Tanggal penyaluran tidak valid.',
+            'proof.image' => 'Bukti penyaluran harus berupa gambar.',
+            'proof.mimes' => 'Bukti penyaluran hanya boleh JPG, JPEG, PNG, atau WEBP.',
+            'proof.max' => 'Ukuran bukti penyaluran maksimal 2 MB.',
+        ]);
+
+        $program = Program::query()->withRaised()->withSum('distributions', 'amount')->findOrFail($validated['program_id']);
+        $availableAmount = max(0, $program->raisedAmount() - (int) ($program->distributions_sum_amount ?? 0));
+
+        if ((int) $validated['amount'] > $availableAmount) {
+            throw ValidationException::withMessages([
+                'amount' => 'Nominal penyaluran melebihi dana tersedia sebesar '.Program::rupiah($availableAmount).'.',
+            ]);
+        }
+
+        $proofPath = null;
+        if ($request->hasFile('proof')) {
+            $proofPath = $request->file('proof')->store('distributions', 'public');
+        }
+
+        Distribution::create([
+            'program_id' => $program->id,
+            'recipient_name' => $validated['recipient_name'],
+            'amount' => $validated['amount'],
+            'distributed_at' => $validated['distributed_at'],
+            'notes' => $validated['notes'] ?? null,
+            'proof_path' => $proofPath,
+        ]);
+
+        return back()->with('success', 'Penyaluran bantuan berhasil dicatat.');
+    }
+
+    public function destroyDistribution(Distribution $distribution): RedirectResponse
+    {
+        $proofPath = $distribution->getRawOriginal('proof_path');
+        $distribution->delete();
+
+        if ($proofPath && ! Str::startsWith($proofPath, ['http://', 'https://'])) {
+            Storage::disk('public')->delete($proofPath);
+        }
+
+        return back()->with('success', 'Catatan penyaluran berhasil dihapus.');
     }
 
     public function donatur(Request $request): View
@@ -118,6 +231,7 @@ class AdminController extends Controller
             'successful_amount' => Donation::success()->sum('amount'),
             'pending_amount' => Donation::where('status', Donation::STATUS_PENDING)->sum('amount'),
             'donor_count' => User::where('role', User::ROLE_DONOR)->count(),
+            'distributed_amount' => Distribution::sum('amount'),
         ];
         $monthlyReports = collect(range(5, 0))->map(function (int $monthsAgo): array {
             $month = now()->startOfMonth()->subMonths($monthsAgo);
@@ -207,7 +321,20 @@ class AdminController extends Controller
 
             abort_unless($lockedDonation->status === Donation::STATUS_PENDING, 409);
 
+            if ($lockedDonation->payment_method === Donation::PAYMENT_METHOD_MIDTRANS) {
+                abort(409, 'Transaksi pembayaran terdahulu tidak dapat dikonfirmasi secara manual.');
+            }
+
             if ($validated['status'] === Donation::STATUS_SUCCESS) {
+                if (
+                    ! $lockedDonation->payment_proof_path
+                    || ! Storage::disk('local')->exists($lockedDonation->payment_proof_path)
+                ) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Pembayaran belum dapat dikonfirmasi karena bukti transfer belum tersedia.',
+                    ]);
+                }
+
                 $lockedDonation->markAsPaid();
 
                 return;

@@ -10,14 +10,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'program_id', 'user_id', 'invoice', 'donor_name', 'donor_email',
-    'amount', 'message', 'is_anonymous', 'status', 'paid_at',
+    'program_id', 'user_id', 'invoice', 'payment_method', 'donor_name', 'donor_email',
+    'amount', 'message', 'is_anonymous', 'status', 'paid_at', 'payment_proof_path',
+    'payment_submitted_at', 'midtrans_order_id', 'midtrans_snap_token', 'midtrans_redirect_url',
+    'midtrans_status', 'midtrans_payment_type', 'midtrans_transaction_id', 'midtrans_attempt',
+    'midtrans_payment_preference', 'review_rating', 'review_comment', 'reviewed_at',
 ])]
 class Donation extends Model
 {
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_SUCCESS = 'success';
+
     public const STATUS_FAILED = 'failed';
+
+    public const PAYMENT_METHOD_BANK_TRANSFER = 'bank_transfer';
+
+    public const PAYMENT_METHOD_MIDTRANS = 'midtrans_snap';
 
     protected function casts(): array
     {
@@ -25,6 +34,10 @@ class Donation extends Model
             'amount' => 'integer',
             'is_anonymous' => 'boolean',
             'paid_at' => 'datetime',
+            'payment_submitted_at' => 'datetime',
+            'midtrans_attempt' => 'integer',
+            'review_rating' => 'integer',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -43,6 +56,28 @@ class Donation extends Model
         return $query->where('status', self::STATUS_SUCCESS);
     }
 
+    public function paymentMethodLabel(): string
+    {
+        $paymentType = $this->midtrans_payment_type ?? $this->payment_method;
+
+        return match ($paymentType) {
+            self::PAYMENT_METHOD_BANK_TRANSFER, 'bank_transfer' => 'Transfer Bank',
+            'credit_card' => 'Kartu',
+            'qris' => 'QRIS',
+            'gopay' => 'GoPay',
+            'shopeepay' => 'ShopeePay',
+            'permata_va' => 'Permata Virtual Account',
+            'bca_va' => 'BCA Virtual Account',
+            'bni_va' => 'BNI Virtual Account',
+            'bri_va' => 'BRI Virtual Account',
+            'echannel' => 'Mandiri Bill Payment',
+            'akulaku' => 'Akulaku',
+            'cstore' => 'Gerai retail',
+            self::PAYMENT_METHOD_MIDTRANS => 'Midtrans',
+            default => 'Belum dipilih',
+        };
+    }
+
     /** Nama yang ditampilkan ke publik ("Anonim" bila donatur menyembunyikan nama). */
     protected function displayName(): Attribute
     {
@@ -58,7 +93,7 @@ class Donation extends Model
         return $invoice;
     }
 
-    /** Dipanggil saat pembayaran terkonfirmasi (admin / callback payment gateway). */
+    /** Dipanggil setelah admin memverifikasi bukti pembayaran. */
     public function markAsPaid(): bool
     {
         return $this->update([

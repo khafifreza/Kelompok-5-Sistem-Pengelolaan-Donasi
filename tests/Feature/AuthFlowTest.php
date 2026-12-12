@@ -22,7 +22,7 @@ class AuthFlowTest extends TestCase
             ...$credentials,
             'phone' => '081234567890',
         ])->assertRedirect(route('home'))
-            ->assertSessionHas('open_modal', 'loginRoleModal')
+            ->assertSessionHas('open_modal', 'loginModal')
             ->assertSessionHas('success', 'Pendaftaran berhasil. Silakan masuk dengan akun Anda.');
 
         $this->assertGuest();
@@ -30,7 +30,7 @@ class AuthFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Pendaftaran berhasil. Silakan masuk dengan akun Anda.');
 
-        $this->post(route('login.process'), [...$credentials, 'role' => User::ROLE_DONOR])
+        $this->post(route('login.process'), $credentials)
             ->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticated();
@@ -59,27 +59,26 @@ class AuthFlowTest extends TestCase
 
         $this->get(route('login'))
             ->assertRedirect(route('home'))
-            ->assertSessionHas('open_modal', 'loginRoleModal');
+            ->assertSessionHas('open_modal', 'loginModal');
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Masuk sebagai siapa?')
-            ->assertSee('Kelola program dan pantau donasi')
-            ->assertSee('Berbagi kebaikan dan lihat riwayat donasi');
+            ->assertSee('Masuk ke akun Anda');
 
         $this->post(route('login.process'), [
             'email' => $user->email,
             'password' => 'Password123!',
-            'role' => User::ROLE_ADMIN,
         ])->assertRedirect(route('admin.dashboard'));
 
         $this->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Selamat datang, Admin Demo')
+            ->assertSee('Panel Administrasi')
+            ->assertSee('Logout')
+            ->assertDontSee('Selamat datang')
             ->assertSee(route('logout'), false);
     }
 
-    public function test_login_rejects_an_account_that_does_not_match_the_selected_role(): void
+    public function test_login_rejects_invalid_credentials(): void
     {
         $user = User::factory()->create([
             'role' => User::ROLE_DONOR,
@@ -89,13 +88,11 @@ class AuthFlowTest extends TestCase
         $this->from(route('home'))
             ->post(route('login.process'), [
                 'email' => $user->email,
-                'password' => 'Password123!',
-                'role' => User::ROLE_ADMIN,
+                'password' => 'PasswordSalah123!',
             ])
             ->assertRedirect(route('home'))
             ->assertSessionHasErrors('email')
-            ->assertSessionHas('open_modal', 'loginModal')
-            ->assertSessionHas('_old_input.role', User::ROLE_ADMIN);
+            ->assertSessionHas('open_modal', 'loginModal');
 
         $this->assertGuest();
     }

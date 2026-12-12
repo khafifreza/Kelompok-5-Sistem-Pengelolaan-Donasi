@@ -10,7 +10,7 @@
     </div>
 </div>
 
-<div class="stats-row" style="grid-template-columns: repeat(3, 1fr);">
+<div class="stats-row" style="grid-template-columns: repeat(4, 1fr);">
     <div class="stat-card">
         <div class="stat-icon"><i class="bi bi-graph-up"></i></div>
         <div>
@@ -30,6 +30,13 @@
         <div>
             <small>Akun Donatur</small>
             <strong>{{ $stats['donor_count'] }}</strong>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon"><i class="bi bi-send-check"></i></div>
+        <div>
+            <small>Penyaluran</small>
+            <strong>{{ \App\Models\Program::rupiah($stats['distributed_amount']) }}</strong>
         </div>
     </div>
 </div>
@@ -61,5 +68,5 @@
         </table>
     </div>
 </div>
-<p class="text-muted mt-3">Data penyaluran belum dapat dilaporkan karena pencatatan penyaluran belum tersedia di aplikasi.</p>
+<p class="text-muted mt-3">Jumlah penyaluran dihitung dari catatan yang telah disimpan pada halaman Penyaluran Bantuan.</p>
 @endsection

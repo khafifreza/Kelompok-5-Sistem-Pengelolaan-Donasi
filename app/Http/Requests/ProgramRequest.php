@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Program;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ProgramRequest extends FormRequest
 {
@@ -18,7 +20,7 @@ class ProgramRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'string', 'max:100'],
+            'category' => ['required', 'string', Rule::in(Program::CATEGORIES)],
             'description' => ['required', 'string', 'max:10000'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'target_amount' => ['required', 'integer', 'min:10000', 'max:1000000000000'],
@@ -35,7 +37,7 @@ class ProgramRequest extends FormRequest
             'title.required' => 'Nama program wajib diisi.',
             'title.max' => 'Nama program maksimal 255 karakter.',
             'category.required' => 'Kategori program wajib diisi.',
-            'category.max' => 'Kategori maksimal 100 karakter.',
+            'category.in' => 'Kategori program yang dipilih tidak valid.',
             'description.required' => 'Deskripsi program wajib diisi.',
             'description.max' => 'Deskripsi program maksimal 10.000 karakter.',
             'image.image' => 'Foto program harus berupa file gambar.',

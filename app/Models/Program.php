@@ -16,6 +16,16 @@ class Program extends Model
 
     public const STATUS_CLOSED = 'closed';
 
+    public const CATEGORIES = [
+        'Pendidikan',
+        'Kemanusiaan',
+        'Kesehatan',
+        'Lingkungan',
+        'Bencana',
+        'Ekonomi',
+        'Sosial',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -26,6 +36,11 @@ class Program extends Model
     public function donations(): HasMany
     {
         return $this->hasMany(Donation::class);
+    }
+
+    public function distributions(): HasMany
+    {
+        return $this->hasMany(Distribution::class);
     }
 
     /** Hanya donasi yang sudah berhasil (dipakai untuk total & daftar donatur). */
@@ -52,13 +67,13 @@ class Program extends Model
         return (int) ($this->raised_amount ?? $this->paidDonations()->sum('amount'));
     }
 
-    public function progressPercent(): int
+    public function progressPercent(): float
     {
         if ($this->target_amount <= 0) {
             return 0;
         }
 
-        return (int) min(100, round($this->raisedAmount() / $this->target_amount * 100));
+        return (float) min(100, round(($this->raisedAmount() / $this->target_amount) * 100, 2));
     }
 
     public function imageUrl(): ?string

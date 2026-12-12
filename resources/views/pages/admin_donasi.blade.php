@@ -6,7 +6,7 @@
     <div>
         <div class="breadcrumb-custom">Manajemen Keuangan</div>
         <h1 class="page-title">Donasi Masuk</h1>
-        <p class="page-subtitle">Cari transaksi dan konfirmasi status donasi yang masih menunggu.</p>
+        <p class="page-subtitle">Periksa bukti transfer sebelum mengonfirmasi donasi.</p>
     </div>
 </div>
 
@@ -16,6 +16,9 @@
 </div>
 
 <div class="content-card">
+    @error('status')
+        <div class="alert alert-danger" role="alert">{{ $message }}</div>
+    @enderror
     <form method="GET" action="{{ route('admin.donasi') }}" class="card-header-custom">
         <div class="search-box">
             <i class="bi bi-search"></i>
@@ -43,6 +46,8 @@
                     <th>Nama Donatur</th>
                     <th>Program</th>
                     <th>Nominal</th>
+                    <th>Metode Pembayaran</th>
+                    <th>Bukti Transfer</th>
                     <th>Tanggal</th>
                     <th>Status &amp; Aksi</th>
                 </tr>
@@ -59,16 +64,30 @@
                         </td>
                         <td>{{ $donation->program->title }}</td>
                         <td><strong>{{ \App\Models\Program::rupiah($donation->amount) }}</strong></td>
+                        <td>{{ $donation->paymentMethodLabel() }}</td>
+                        <td>
+                            @if($donation->payment_proof_path)
+                                <a class="btn btn-outline-custom btn-sm" href="{{ route('admin.donations.proof', $donation) }}">
+                                    <i class="bi bi-download"></i> Unduh bukti
+                                </a>
+                            @else
+                                <span class="text-muted">Belum diunggah</span>
+                            @endif
+                        </td>
                         <td>{{ $donation->created_at->locale('id')->isoFormat('D MMM YYYY') }}</td>
                         <td>
                             @if($donation->status === \App\Models\Donation::STATUS_PENDING)
                                 <div class="d-flex flex-wrap gap-2">
-                                    <form method="POST" action="{{ route('admin.donations.update', $donation) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="hidden" name="status" value="success">
-                                        <button class="btn btn-primary btn-sm" type="submit">Konfirmasi</button>
-                                    </form>
+                                    @if($donation->payment_proof_path)
+                                        <form method="POST" action="{{ route('admin.donations.update', $donation) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="status" value="success">
+                                            <button class="btn btn-primary btn-sm" type="submit">Konfirmasi pembayaran</button>
+                                        </form>
+                                    @else
+                                        <span class="badge text-bg-warning">Menunggu bukti</span>
+                                    @endif
                                     <form method="POST" action="{{ route('admin.donations.update', $donation) }}">
                                         @csrf
                                         @method('PATCH')
@@ -84,7 +103,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-center">Belum ada transaksi yang cocok.</td></tr>
+                    <tr><td colspan="8" class="text-center">Belum ada transaksi yang cocok.</td></tr>
                 @endforelse
             </tbody>
         </table>

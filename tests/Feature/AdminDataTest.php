@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Distribution;
 use App\Models\Donation;
 use App\Models\Program;
 use App\Models\User;
@@ -25,7 +26,10 @@ class AdminDataTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee($program->title)
-            ->assertSee('Donasi Berhasil');
+            ->assertSee('Donasi Berhasil')
+            ->assertSee('Panel Administrasi')
+            ->assertSee('Logout')
+            ->assertDontSee('Selamat datang,');
 
         $this->get(route('admin.program'))
             ->assertOk()
@@ -35,7 +39,7 @@ class AdminDataTest extends TestCase
         $this->get(route('admin.donasi', ['status' => Donation::STATUS_PENDING]))
             ->assertOk()
             ->assertSee($donation->invoice)
-            ->assertSee('Konfirmasi');
+            ->assertSee('Menunggu bukti');
 
         $this->get(route('admin.donatur'))
             ->assertOk()
@@ -102,6 +106,20 @@ class AdminDataTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasErrors(['title', 'category', 'description', 'target_amount'])
             ->assertSessionHasErrors(['title' => 'Nama program wajib diisi.']);
+
+        $this->assertDatabaseCount('programs', 0);
+    }
+
+    public function test_admin_cannot_create_a_program_with_an_unavailable_category(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.programs.store'), $this->programData([
+                'category' => 'Kategori Tidak Tersedia',
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['category' => 'Kategori program yang dipilih tidak valid.']);
 
         $this->assertDatabaseCount('programs', 0);
     }
@@ -194,6 +212,64 @@ class AdminDataTest extends TestCase
             ->assertOk()
             ->assertSee('Program Pendidikan')
             ->assertDontSee('Program Kesehatan');
+    }
+
+    public function test_admin_can_record_filter_and_delete_distribution(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $program = Program::create($this->programData());
+        $donor = User::factory()->create();
+        Donation::create($this->donationData($program, $donor, 'INV-DISTRIBUTION'));
+        $donation = Donation::where('invoice', 'INV-DISTRIBUTION')->firstOrFail();
+        $donation->markAsPaid();
+
+        $this->actingAs($admin)
+            ->post(route('admin.distributions.store'), [
+                'program_id' => $program->id,
+                'recipient_name' => 'Keluarga Penerima',
+                'amount' => 25000,
+                'distributed_at' => '2026-12-12',
+                'notes' => 'Bantuan pangan',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $distribution = Distribution::firstOrFail();
+        $this->assertDatabaseHas('distributions', [
+            'program_id' => $program->id,
+            'recipient_name' => 'Keluarga Penerima',
+            'amount' => 25000,
+        ]);
+
+        $this->get(route('admin.penyaluran', ['q' => 'Keluarga Penerima']))
+            ->assertOk()
+            ->assertSee('Keluarga Penerima')
+            ->assertSee('Rp 25.000');
+
+        $this->delete(route('admin.distributions.destroy', $distribution))
+            ->assertRedirect();
+
+        $this->assertModelMissing($distribution);
+    }
+
+    public function test_distribution_cannot_exceed_available_donation_amount(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $program = Program::create($this->programData());
+        $donation = Donation::create($this->donationData($program, User::factory()->create(), 'INV-AVAILABLE'));
+        $donation->markAsPaid();
+
+        $this->actingAs($admin)
+            ->post(route('admin.distributions.store'), [
+                'program_id' => $program->id,
+                'recipient_name' => 'Penerima Terlalu Besar',
+                'amount' => 50001,
+                'distributed_at' => '2026-12-12',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseCount('distributions', 0);
     }
 
     public function test_donor_is_forbidden_from_admin_pages_with_a_friendly_403_page(): void
