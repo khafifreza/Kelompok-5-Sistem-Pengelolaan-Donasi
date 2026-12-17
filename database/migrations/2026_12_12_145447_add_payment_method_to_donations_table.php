@@ -1,8 +1,6 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -11,9 +9,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('donations', function (Blueprint $table) {
-            $table->string('payment_method', 30)->nullable()->after('invoice');
-        });
+        // The column is already created by add_payment_fields_to_donations_table.
+        // Keep this migration as a no-op to support databases with both migrations recorded.
     }
 
     /**
@@ -21,8 +18,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('donations', function (Blueprint $table) {
-            $table->dropColumn('payment_method');
-        });
+        // This migration does not own a schema change, so it has no rollback action.
     }
 };

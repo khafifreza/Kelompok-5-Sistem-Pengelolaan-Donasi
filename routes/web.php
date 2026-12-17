@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DonationController;
 use App\Http\Controllers\DonationPaymentController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\ProgramController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,11 @@ Route::post('/donasi/{donation}/bukti-pembayaran', [DonationPaymentController::c
 Route::post('/donasi/{donation}/ulasan', [DonationPaymentController::class, 'storeReview'])
     ->middleware('signed')
     ->name('donasi.reviews.store');
+Route::post('/donasi/{donation}/retry', [DonationPaymentController::class, 'retry'])
+    ->middleware('signed')
+    ->name('donasi.payments.retry');
+Route::post('/midtrans/notification', [MidtransNotificationController::class, 'handle'])
+    ->name('midtrans.notifications');
 
 // Auth
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

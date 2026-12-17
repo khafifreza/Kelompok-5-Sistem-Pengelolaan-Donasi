@@ -70,7 +70,9 @@ class HomeController extends Controller
                 : null,
             'payment_action' => $donation->payment_proof_path
                 ? 'Lihat status pembayaran'
-                : 'Transfer & kirim bukti',
+                : ($donation->payment_method === Donation::PAYMENT_METHOD_MIDTRANS
+                    ? 'Lanjutkan pembayaran'
+                    : 'Transfer & kirim bukti'),
             'review_url' => $donation->status === Donation::STATUS_SUCCESS && $donation->review_rating === null
                 ? URL::temporarySignedRoute('donasi.checkout', now()->addDays(30), ['donation' => $donation])
                 : null,

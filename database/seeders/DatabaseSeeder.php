@@ -22,16 +22,18 @@ class DatabaseSeeder extends Seeder
             ['email' => 'admin@example.com'],
             [
                 'name' => 'Administrator',
-                'password' => 'Password123!',
+                'phone' => '081234567891',
+                'password' => 'DemoPass123!',
                 'role' => User::ROLE_ADMIN,
             ],
         );
 
         User::firstOrCreate(
-            ['email' => 'test@example.com'],
+            ['email' => 'user@example.com'],
             [
-                'name' => 'Test User',
-                'password' => 'Password123!',
+                'name' => 'Demo User',
+                'phone' => '081234567890',
+                'password' => 'DemoPass123!',
                 'role' => User::ROLE_DONOR,
             ],
         );

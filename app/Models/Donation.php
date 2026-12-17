@@ -30,8 +30,18 @@ class Donation extends Model
     public const PAYMENT_METHOD_MIDTRANS = 'midtrans_snap';
 
     public const PAYMENT_BANK_TRANSFER = 'bank_transfer';
+
     public const PAYMENT_QRIS = 'qris';
+
     public const PAYMENT_EWALLET = 'ewallet';
+
+    public const PAYMENT_PREFERENCE_BANK_TRANSFER = 'bank_transfer';
+
+    public const PAYMENT_PREFERENCE_GOPAY = 'gopay';
+
+    public const PAYMENT_PREFERENCE_SHOPEEPAY = 'shopeepay';
+
+    public const PAYMENT_PREFERENCE_CREDIT_CARD = 'credit_card';
 
     protected function casts(): array
     {
@@ -79,6 +89,17 @@ class Donation extends Model
             'akulaku' => 'Akulaku',
             'cstore' => 'Gerai retail',
             self::PAYMENT_METHOD_MIDTRANS => 'Midtrans',
+            default => 'Belum dipilih',
+        };
+    }
+
+    public function paymentPreferenceLabel(string $paymentPreference): string
+    {
+        return match ($paymentPreference) {
+            self::PAYMENT_PREFERENCE_BANK_TRANSFER => 'Transfer Bank',
+            self::PAYMENT_PREFERENCE_GOPAY => 'GoPay',
+            self::PAYMENT_PREFERENCE_SHOPEEPAY => 'ShopeePay',
+            self::PAYMENT_PREFERENCE_CREDIT_CARD => 'Kartu Kredit/Debit',
             default => 'Belum dipilih',
         };
     }

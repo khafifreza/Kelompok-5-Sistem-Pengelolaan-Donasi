@@ -5,13 +5,63 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreDonationProofRequest;
 use App\Http\Requests\StoreDonationReviewRequest;
 use App\Models\Donation;
+use App\Services\DonationPaymentService;
+use App\Services\MidtransSnapClient;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
+use UnexpectedValueException;
 
 class DonationPaymentController extends Controller
 {
+    public function __construct(
+        private DonationPaymentService $paymentService,
+        private MidtransSnapClient $midtrans,
+    ) {}
+
+    public function retry(Request $request, Donation $donation): RedirectResponse
+    {
+        if (
+            $donation->status === Donation::STATUS_PENDING
+            && $donation->midtrans_status === 'pending'
+            && filled($donation->midtrans_redirect_url)
+        ) {
+            return redirect()->to($donation->midtrans_redirect_url);
+        }
+
+        $request->validate([
+            'payment_preference' => ['required', 'string', 'in:bank_transfer,gopay,shopeepay,credit_card'],
+        ], [
+            'payment_preference.required' => 'Metode pembayaran wajib dipilih.',
+            'payment_preference.in' => 'Metode pembayaran tidak valid.',
+        ]);
+
+        if (! $this->midtrans->isConfigured()) {
+            $donation->midtrans_payment_preference = $request->string('payment_preference')->toString();
+            $donation->save();
+
+            return redirect()->to($this->checkoutUrl($donation))
+                ->withErrors(['payment' => 'Pembayaran online belum dikonfigurasi.']);
+        }
+
+        try {
+            $payment = $this->paymentService->startOrResume(
+                $donation,
+                $this->checkoutUrl($donation),
+                $request->string('payment_preference')->toString(),
+            );
+
+            return redirect()->to($payment->midtrans_redirect_url ?: $this->checkoutUrl($payment));
+        } catch (ConnectionException|RequestException|UnexpectedValueException) {
+            return redirect()->to($this->checkoutUrl($donation))
+                ->withErrors(['payment' => 'Pembayaran online belum dapat disiapkan.']);
+        }
+    }
+
     public function storeProof(StoreDonationProofRequest $request, Donation $donation): RedirectResponse
     {
         $file = $request->file('payment_proof');

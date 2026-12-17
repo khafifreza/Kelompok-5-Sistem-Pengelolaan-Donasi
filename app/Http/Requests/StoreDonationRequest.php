@@ -25,8 +25,7 @@ class StoreDonationRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'integer', 'min:10000', 'max:1000000000'],
-            'payment_method' => ['required', 'string', 'in:bank_transfer,qris,ewallet'],
-            'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'payment_preference' => ['nullable', 'string', 'in:bank_transfer,gopay,shopeepay,credit_card'],
             'donor_name' => [$this->user() ? 'nullable' : 'required', 'string', 'max:100'],
             'donor_email' => [$this->user() ? 'nullable' : 'required', 'email', 'max:255'],
             'message' => ['nullable', 'string', 'max:500'],
