@@ -15,6 +15,7 @@
         <div>
             <small>Masih Menunggu</small>
             <strong>{{ $stats['pending_count'] }}</strong>
+            <a class="d-block text-muted" href="{{ route('admin.donasi', ['status' => 'pending']) }}">Lihat transaksi tertunda</a>
         </div>
     </div>
     <div class="stat-card">
@@ -70,7 +71,13 @@
                                         <span class="status-badge berhasil">Berhasil</span>
                                     @elseif($donation->status === \App\Models\Donation::STATUS_PENDING)
                                         <span class="status-badge pending">
-                                            {{ $donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS ? 'Menunggu pembayaran' : 'Menunggu verifikasi' }}
+                                            @if($donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS)
+                                                Menunggu pembayaran
+                                            @elseif($donation->payment_proof_path)
+                                                Menunggu verifikasi
+                                            @else
+                                                Menunggu bukti transfer
+                                            @endif
                                         </span>
                                     @else
                                         <span class="badge text-bg-danger">Gagal</span>

@@ -183,5 +183,6 @@
             window.addEventListener('DOMContentLoaded', () => openModal('donasiModalProgram'));
         @endif
     </script>
+    @stack('scripts')
 </body>
 </html>

@@ -4,10 +4,17 @@
 
 @section('content')
 @php($selectedPaymentPreference = old('payment_preference', $donation->midtrans_payment_preference ?? 'bank_transfer'))
+@php($retryPaymentPreference = $selectedPaymentPreference === \App\Models\Donation::PAYMENT_PREFERENCE_BANK_TRANSFER ? \App\Models\Donation::PAYMENT_PREFERENCE_BCA_VA : $selectedPaymentPreference)
+@php($isManualPayment = $donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_BANK_TRANSFER)
+@php($midtransClientKey = config('services.midtrans.client_key'))
+@php($midtransSnapBaseUrl = rtrim((string) config('services.midtrans.snap_base_url'), '/'))
 <section class="checkout-page">
     <div class="wrap">
         @if(session('warning'))
             <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+        @endif
+        @if(session('success'))
+            <div class="alert alert-success" role="status">{{ session('success') }}</div>
         @endif
         <a href="{{ route('program.index') }}" class="back-link">
             <i class="bi bi-arrow-left"></i> Kembali ke program
@@ -25,6 +32,16 @@
                     <span class="checkout-eyebrow">PEMBAYARAN TIDAK BERHASIL</span>
                     <h1>Donasi belum berhasil</h1>
                     <p class="checkout-intro">Transaksi ini belum dihitung sebagai dana terkumpul.</p>
+                @elseif($isManualPayment && $donation->payment_proof_path)
+                    <div class="checkout-status-icon is-pending"><i class="bi bi-hourglass-split"></i></div>
+                    <span class="checkout-eyebrow">TRANSFER MANUAL</span>
+                    <h1>Menunggu verifikasi admin</h1>
+                    <p class="checkout-intro">Bukti transfer sudah diterima. Donasi akan dihitung setelah admin memeriksa pembayaran.</p>
+                @elseif($isManualPayment)
+                    <div class="checkout-status-icon is-pending"><i class="bi bi-bank"></i></div>
+                    <span class="checkout-eyebrow">PEMBAYARAN CADANGAN</span>
+                    <h1>Transfer manual</h1>
+                    <p class="checkout-intro">Transfer ke rekening berikut, lalu unggah bukti pembayaran. Donasi akan masuk ke total terkumpul setelah admin memverifikasinya.</p>
                 @elseif(in_array($donation->midtrans_status, ['cancel', 'deny', 'error', 'expire', 'failure'], true))
                     <div class="checkout-status-icon is-failed"><i class="bi bi-arrow-clockwise"></i></div>
                     <span class="checkout-eyebrow">PEMBAYARAN BELUM BERHASIL</span>
@@ -51,14 +68,32 @@
                         <span>2</span>
                         <div>
                             <strong>Pilih metode dan bayar</strong>
-                            <small>{{ $donation->status === \App\Models\Donation::STATUS_SUCCESS ? $donation->paymentMethodLabel() : 'Aman melalui Midtrans' }}</small>
+                            <small>
+                                @if($donation->status === \App\Models\Donation::STATUS_SUCCESS)
+                                    {{ $donation->paymentMethodLabel() }}
+                                @elseif($isManualPayment)
+                                    Transfer manual
+                                @else
+                                    Aman melalui Midtrans
+                                @endif
+                            </small>
                         </div>
                     </li>
                     <li class="{{ $donation->status === \App\Models\Donation::STATUS_SUCCESS ? 'is-complete' : ($donation->midtrans_status === 'pending' ? 'is-current' : '') }}">
                         <span>3</span>
                         <div>
-                            <strong>Konfirmasi otomatis</strong>
-                            <small>{{ $donation->status === \App\Models\Donation::STATUS_SUCCESS ? 'Selesai' : 'Status diperbarui otomatis oleh Midtrans' }}</small>
+                            <strong>{{ $isManualPayment ? 'Verifikasi admin' : 'Konfirmasi otomatis' }}</strong>
+                            <small>
+                                @if($donation->status === \App\Models\Donation::STATUS_SUCCESS)
+                                    Selesai
+                                @elseif($isManualPayment && $donation->payment_proof_path)
+                                    Bukti menunggu pemeriksaan admin
+                                @elseif($isManualPayment)
+                                    Unggah bukti setelah transfer
+                                @else
+                                    Status diperbarui otomatis oleh Midtrans
+                                @endif
+                            </small>
                         </div>
                     </li>
                 </ol>
@@ -66,13 +101,15 @@
                 <dl class="checkout-details">
                     <div><dt>Program</dt><dd>{{ $donation->program->title }}</dd></div>
                     <div><dt>Nominal donasi</dt><dd>{{ \App\Models\Program::rupiah($donation->amount) }}</dd></div>
-                    <div><dt>Metode</dt><dd>{{ $donation->midtrans_payment_type ? $donation->paymentMethodLabel() : $donation->paymentPreferenceLabel($selectedPaymentPreference) }}</dd></div>
+                    <div><dt>Metode</dt><dd>{{ $isManualPayment ? 'Transfer manual' : ($donation->status === \App\Models\Donation::STATUS_SUCCESS && $donation->midtrans_payment_type ? $donation->paymentMethodLabel() : $donation->paymentPreferenceLabel($selectedPaymentPreference)) }}</dd></div>
                     <div><dt>Status</dt>
                         <dd>
                             @if($donation->status === \App\Models\Donation::STATUS_SUCCESS)
                                 Berhasil
                             @elseif($donation->status === \App\Models\Donation::STATUS_FAILED)
                                 Gagal
+                            @elseif($isManualPayment)
+                                {{ $donation->payment_proof_path ? 'Menunggu verifikasi admin' : 'Menunggu transfer manual' }}
                             @else
                                 @switch($donation->midtrans_status)
                                     @case('expire')
@@ -101,6 +138,44 @@
                 </dl>
 
                 @if($donation->status === \App\Models\Donation::STATUS_PENDING)
+                    @if($isManualPayment)
+                        <div class="payment-gateway-card">
+                            <div class="payment-gateway-heading">
+                                <span class="payment-gateway-icon"><i class="bi bi-bank"></i></span>
+                                <div>
+                                    <small>TRANSFER MANUAL</small>
+                                    <strong>Rekening tujuan</strong>
+                                </div>
+                            </div>
+                            @if(filled($bankDetails['name'] ?? null) && filled($bankDetails['account_number'] ?? null))
+                                <dl class="checkout-details">
+                                    <div><dt>Bank</dt><dd>{{ $bankDetails['name'] }}</dd></div>
+                                    <div><dt>Nomor rekening</dt><dd>{{ $bankDetails['account_number'] }}</dd></div>
+                                    @if(filled($bankDetails['account_name'] ?? null))
+                                        <div><dt>Atas nama</dt><dd>{{ $bankDetails['account_name'] }}</dd></div>
+                                    @endif
+                                    <div><dt>Nominal transfer</dt><dd>{{ \App\Models\Program::rupiah($donation->amount) }}</dd></div>
+                                </dl>
+                                @if($donation->payment_proof_path)
+                                    <p class="checkout-admin-note">Bukti transfer diterima dan sedang menunggu verifikasi admin.</p>
+                                @elseif($proofUrl)
+                                    <form class="payment-retry-form" method="POST" action="{{ $proofUrl }}" enctype="multipart/form-data">
+                                        @csrf
+                                        <label for="payment_proof">Unggah bukti pembayaran</label>
+                                        <input id="payment_proof" type="file" name="payment_proof" accept="image/jpeg,image/png,image/webp" required>
+                                        @error('payment_proof')
+                                            <span class="text-danger small" role="alert">{{ $message }}</span>
+                                        @enderror
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="bi bi-upload"></i> Kirim bukti untuk diverifikasi
+                                        </button>
+                                    </form>
+                                @endif
+                            @else
+                                <p class="checkout-admin-note" role="alert">Informasi rekening belum tersedia. Hubungi pengelola sebelum melakukan transfer.</p>
+                            @endif
+                        </div>
+                    @else
                     <div class="payment-gateway-card">
                         <div class="payment-gateway-heading">
                             <span class="payment-gateway-icon"><i class="bi bi-shield-check"></i></span>
@@ -120,7 +195,7 @@
 
                     @if($donation->midtrans_redirect_url && !in_array($donation->midtrans_status, ['cancel', 'deny', 'error', 'expire', 'failure'], true))
                         <div class="checkout-actions">
-                            <a class="btn btn-primary" href="{{ $donation->midtrans_redirect_url }}" target="_blank" rel="noopener">
+                            <a class="btn btn-primary" href="{{ $donation->midtrans_redirect_url }}" target="_blank" rel="noopener" @if(filled($midtransClientKey) && filled($donation->midtrans_snap_token)) data-snap-pay="{{ $donation->midtrans_snap_token }}" @endif>
                                 <i class="bi bi-credit-card"></i> {{ $donation->midtrans_status === 'pending' ? 'Lanjutkan pembayaran' : 'Pilih metode pembayaran' }}
                             </a>
                         </div>
@@ -128,39 +203,9 @@
                         <form class="payment-retry-form" method="POST" action="{{ $retryPaymentUrl }}">
                             @csrf
                             <span class="payment-step-label">PILIH METODE PEMBAYARAN</span>
-                            <div class="payment-choice-grid" role="radiogroup" aria-label="Pilih metode pembayaran">
-                                <label class="payment-choice">
-                                    <input type="radio" name="payment_preference" value="bank_transfer" @checked($selectedPaymentPreference === 'bank_transfer') required>
-                                    <span class="payment-choice-card">
-                                        <span class="payment-method-icon"><i class="bi bi-bank"></i></span>
-                                        <span class="payment-method-copy">
-                                            <strong>Transfer Bank</strong>
-                                            <small>BCA, BNI, BRI, Mandiri, Permata</small>
-                                        </span>
-                                    </span>
-                                </label>
-                                <label class="payment-choice">
-                                    <input type="radio" name="payment_preference" value="gopay" @checked($selectedPaymentPreference === 'gopay') required>
-                                    <span class="payment-choice-card">
-                                        <span class="payment-method-icon"><i class="bi bi-phone"></i></span>
-                                        <span class="payment-method-copy"><strong>GoPay</strong></span>
-                                    </span>
-                                </label>
-                                <label class="payment-choice">
-                                    <input type="radio" name="payment_preference" value="shopeepay" @checked($selectedPaymentPreference === 'shopeepay') required>
-                                    <span class="payment-choice-card">
-                                        <span class="payment-method-icon"><i class="bi bi-wallet2"></i></span>
-                                        <span class="payment-method-copy"><strong>ShopeePay</strong></span>
-                                    </span>
-                                </label>
-                                <label class="payment-choice">
-                                    <input type="radio" name="payment_preference" value="credit_card" @checked($selectedPaymentPreference === 'credit_card') required>
-                                    <span class="payment-choice-card">
-                                        <span class="payment-method-icon"><i class="bi bi-credit-card"></i></span>
-                                        <span class="payment-method-copy"><strong>Kartu Kredit/Debit</strong></span>
-                                    </span>
-                                </label>
-                            </div>
+                            @include('pages.partials.payment-preferences', [
+                                'selectedPaymentPreference' => $retryPaymentPreference,
+                            ])
                             @error('payment_preference')
                                 <span class="text-danger small" role="alert">{{ $message }}</span>
                             @enderror
@@ -177,6 +222,18 @@
                         <p class="checkout-admin-note" role="alert">Status transaksi belum dapat dipastikan. Jangan lakukan pembayaran ulang; hubungi pengelola untuk pengecekan. Status akan diperbarui otomatis jika Midtrans mengirimkan konfirmasi.</p>
                     @else
                         <p class="checkout-admin-note">Pembayaran sedang disiapkan. Muat ulang halaman beberapa saat lagi.</p>
+                    @endif
+                    @if($manualPaymentUrl)
+                        <form class="payment-retry-form" method="POST" action="{{ $manualPaymentUrl }}">
+                            @csrf
+                            <p class="checkout-admin-note">Jika pembayaran online tidak dapat digunakan, Anda dapat beralih ke transfer manual sebagai cadangan.</p>
+                            <button type="submit" class="btn btn-outline-custom">
+                                <i class="bi bi-bank"></i> Gunakan transfer manual
+                            </button>
+                        </form>
+                    @elseif(in_array($donation->midtrans_status, ['cancel', 'deny', 'error', 'expire', 'failure'], true))
+                        <p class="checkout-admin-note">Transfer manual cadangan belum tersedia. Hubungi pengelola atau coba pembayaran Midtrans kembali.</p>
+                    @endif
                     @endif
                 @elseif($donation->status === \App\Models\Donation::STATUS_SUCCESS)
                     <div class="checkout-progress">
@@ -246,3 +303,35 @@
     </div>
 </section>
 @endsection
+
+@push('scripts')
+    @if(filled($midtransClientKey) && filled($donation->midtrans_snap_token))
+        <script
+            type="text/javascript"
+            src="{{ $midtransSnapBaseUrl }}/snap/snap.js"
+            data-client-key="{{ $midtransClientKey }}"
+        ></script>
+        <script>
+            document.querySelectorAll('[data-snap-pay]').forEach((paymentLink) => {
+                paymentLink.addEventListener('click', (event) => {
+                    if (!window.snap || typeof window.snap.pay !== 'function') {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    window.snap.pay(paymentLink.dataset.snapPay, {
+                        onSuccess: function () {
+                            window.location.reload();
+                        },
+                        onPending: function () {
+                            window.location.reload();
+                        },
+                        onError: function () {
+                            window.location.reload();
+                        },
+                    });
+                });
+            });
+        </script>
+    @endif
+@endpush
