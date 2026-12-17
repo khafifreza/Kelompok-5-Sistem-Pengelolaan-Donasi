@@ -25,7 +25,7 @@ class StoreDonationRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'integer', 'min:10000', 'max:1000000000'],
-            'payment_preference' => ['nullable', 'string', 'in:bank_transfer,gopay,shopeepay,credit_card'],
+            'payment_preference' => ['nullable', 'string', 'in:bank_transfer,bca_va,bni_va,bri_va,echannel,permata_va,gopay,shopeepay,qris,credit_card'],
             'donor_name' => [$this->user() ? 'nullable' : 'required', 'string', 'max:100'],
             'donor_email' => [$this->user() ? 'nullable' : 'required', 'email', 'max:255'],
             'message' => ['nullable', 'string', 'max:500'],
@@ -45,6 +45,7 @@ class StoreDonationRequest extends FormRequest
             'amount.max' => 'Maksimal donasi Rp 1.000.000.000.',
             'payment_method.required' => 'Metode pembayaran wajib dipilih.',
             'payment_method.in' => 'Metode pembayaran tidak valid.',
+            'payment_preference.in' => 'Metode pembayaran tidak valid.',
             'payment_proof.required' => 'Bukti transfer wajib diunggah.',
             'payment_proof.file' => 'Bukti transfer harus berupa file.',
             'payment_proof.mimes' => 'Bukti transfer harus berformat JPG, PNG, WEBP, atau PDF.',

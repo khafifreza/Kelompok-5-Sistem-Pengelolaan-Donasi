@@ -95,12 +95,32 @@ database](docs/database-relations.md) untuk rincian kolom dan indeks.
 
 Donasi baru menggunakan Midtrans Snap dan tetap berstatus `pending` sampai
 notifikasi payment gateway yang valid mengonfirmasi pembayaran. Isi
-`MIDTRANS_SERVER_KEY` di `.env`, lalu atur `MIDTRANS_IS_PRODUCTION` ke `true`
-hanya untuk kredensial production. Konfigurasikan URL notifikasi publik Midtrans
-ke `https://<domain-aplikasi>/api/midtrans/notifications`; server lokal perlu
-URL publik agar webhook dapat diterima. Pilihan pembayaran di aplikasi mencakup
-transfer bank, GoPay, ShopeePay, dan kartu kredit/debit. Metode yang benar-benar
-tersedia mengikuti aktivasi akun merchant Midtrans.
+`MIDTRANS_SERVER_KEY` dan `MIDTRANS_CLIENT_KEY` di `.env` sesuai lingkungan
+Midtrans. Untuk produksi, gunakan kedua key production dan atur
+`MIDTRANS_SNAP_BASE_URL=https://app.midtrans.com` serta `APP_URL` ke domain
+HTTPS aplikasi. Client Key digunakan oleh Snap.js di browser; Server Key hanya
+digunakan di backend. Di Midtrans Merchant Portal, atur Payment Notification
+URL ke `https://<domain-aplikasi>/api/midtrans/notifications`. Endpoint ini
+berada pada rute API tanpa middleware CSRF browser, dan tetap memvalidasi
+signature serta nominal transaksi. Server lokal memerlukan URL publik agar
+webhook dapat diterima.
+
+Pilihan pembayaran melalui Midtrans Snap mencakup Virtual Account BCA, BNI,
+BRI, Permata, Mandiri Bill Payment, GoPay, ShopeePay, QRIS, dan kartu
+kredit/debit. Mandiri menggunakan Bill Payment, bukan Virtual Account. QRIS
+dapat dibayar dengan aplikasi bank atau e-wallet yang mendukung QRIS; OVO dan
+DANA tidak ditawarkan sebagai kanal Snap tersendiri oleh integrasi ini. Metode
+yang benar-benar tersedia mengikuti aktivasi akun merchant Midtrans. Jika Midtrans tidak tersedia atau
+transaksi gagal/kedaluwarsa, donatur dapat beralih ke transfer manual sebagai
+cadangan. Isi `DONATION_BANK_NAME`, `DONATION_BANK_ACCOUNT_NUMBER`, dan
+`DONATION_BANK_ACCOUNT_NAME` untuk mengaktifkan instruksi transfer manual;
+bukti transfer manual tetap harus diverifikasi admin. Transaksi Midtrans yang
+masih aktif atau statusnya belum dapat dipastikan tidak menawarkan opsi manual
+agar donatur tidak membayar dua kali.
+
+Admin dapat memantau transaksi tertunda melalui filter **Menunggu** di halaman
+Donasi Masuk. Daftar menampilkan status Midtrans dan lamanya transaksi
+menunggu; transaksi Midtrans tidak dapat disetujui secara manual.
 Donatur dapat melanjutkan pembayaran yang masih tertunda dan mengirim satu ulasan
 setelah pembayaran berhasil. Donasi transfer manual lama tetap memerlukan bukti
 dan verifikasi admin.

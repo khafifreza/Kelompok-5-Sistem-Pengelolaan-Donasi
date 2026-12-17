@@ -101,8 +101,14 @@ class MidtransSnapClient
     {
         return match ($paymentPreference) {
             Donation::PAYMENT_PREFERENCE_BANK_TRANSFER => ['bank_transfer'],
+            Donation::PAYMENT_PREFERENCE_BCA_VA => ['bca_va'],
+            Donation::PAYMENT_PREFERENCE_BNI_VA => ['bni_va'],
+            Donation::PAYMENT_PREFERENCE_BRI_VA => ['bri_va'],
+            Donation::PAYMENT_PREFERENCE_MANDIRI_BILL => ['echannel'],
+            Donation::PAYMENT_PREFERENCE_PERMATA_VA => ['permata_va'],
             Donation::PAYMENT_PREFERENCE_GOPAY => ['gopay'],
             Donation::PAYMENT_PREFERENCE_SHOPEEPAY => ['shopeepay'],
+            Donation::PAYMENT_PREFERENCE_QRIS => ['qris'],
             Donation::PAYMENT_PREFERENCE_CREDIT_CARD => ['credit_card'],
             default => throw new UnexpectedValueException('Unsupported Midtrans payment preference.'),
         };

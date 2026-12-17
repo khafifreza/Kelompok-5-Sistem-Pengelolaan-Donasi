@@ -37,9 +37,21 @@ class Donation extends Model
 
     public const PAYMENT_PREFERENCE_BANK_TRANSFER = 'bank_transfer';
 
+    public const PAYMENT_PREFERENCE_BCA_VA = 'bca_va';
+
+    public const PAYMENT_PREFERENCE_BNI_VA = 'bni_va';
+
+    public const PAYMENT_PREFERENCE_BRI_VA = 'bri_va';
+
+    public const PAYMENT_PREFERENCE_MANDIRI_BILL = 'echannel';
+
+    public const PAYMENT_PREFERENCE_PERMATA_VA = 'permata_va';
+
     public const PAYMENT_PREFERENCE_GOPAY = 'gopay';
 
     public const PAYMENT_PREFERENCE_SHOPEEPAY = 'shopeepay';
+
+    public const PAYMENT_PREFERENCE_QRIS = 'qris';
 
     public const PAYMENT_PREFERENCE_CREDIT_CARD = 'credit_card';
 
@@ -97,8 +109,14 @@ class Donation extends Model
     {
         return match ($paymentPreference) {
             self::PAYMENT_PREFERENCE_BANK_TRANSFER => 'Transfer Bank',
+            self::PAYMENT_PREFERENCE_BCA_VA => 'BCA Virtual Account',
+            self::PAYMENT_PREFERENCE_BNI_VA => 'BNI Virtual Account',
+            self::PAYMENT_PREFERENCE_BRI_VA => 'BRI Virtual Account',
+            self::PAYMENT_PREFERENCE_MANDIRI_BILL => 'Mandiri Bill Payment',
+            self::PAYMENT_PREFERENCE_PERMATA_VA => 'Permata Virtual Account',
             self::PAYMENT_PREFERENCE_GOPAY => 'GoPay',
             self::PAYMENT_PREFERENCE_SHOPEEPAY => 'ShopeePay',
+            self::PAYMENT_PREFERENCE_QRIS => 'QRIS',
             self::PAYMENT_PREFERENCE_CREDIT_CARD => 'Kartu Kredit/Debit',
             default => 'Belum dipilih',
         };

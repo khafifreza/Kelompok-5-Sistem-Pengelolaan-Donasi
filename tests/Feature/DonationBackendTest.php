@@ -33,10 +33,20 @@ class DonationBackendTest extends TestCase
             ->assertOk()
             ->assertSee($activeProgram->description)
             ->assertSee('Transfer Bank')
+            ->assertSee('Virtual Account BCA')
+            ->assertSee('Virtual Account BNI')
+            ->assertSee('Virtual Account BRI')
+            ->assertSee('Mandiri Bill Payment')
+            ->assertSee('Virtual Account Permata')
+            ->assertSee('E-Wallet')
             ->assertSee('GoPay')
             ->assertSee('ShopeePay')
+            ->assertSee('QRIS')
             ->assertSee('Kartu Kredit/Debit')
-            ->assertDontSee('QRIS');
+            ->assertDontSee('OVO')
+            ->assertDontSee('DANA')
+            ->assertSee('value="bca_va"', false)
+            ->assertDontSee('value="bca_va" checked', false);
     }
 
     public function test_guest_donation_stays_pending_and_shows_midtrans_payment_options(): void
@@ -89,6 +99,9 @@ class DonationBackendTest extends TestCase
             ->assertSee('GoPay')
             ->assertDontSee('QRIS')
             ->assertSee('Lanjutkan pembayaran')
+            ->assertSee('https://app.sandbox.midtrans.com/snap/snap.js')
+            ->assertSee('data-client-key="test-client-key"', false)
+            ->assertSee('data-snap-pay="snap-token-123"', false)
             ->assertDontSee('Simulasi')
             ->assertDontSee('Demo');
 
@@ -96,6 +109,82 @@ class DonationBackendTest extends TestCase
             && data_get($request->data(), 'transaction_details.gross_amount') === 100000
             && data_get($request->data(), 'enabled_payments') === ['gopay']
             && data_get($request->data(), 'transaction_details.order_id') === $donation->midtrans_order_id);
+    }
+
+    public function test_default_bank_transfer_option_uses_a_midtrans_virtual_account(): void
+    {
+        $this->configureMidtrans();
+        Http::preventStrayRequests();
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-bank-transfer-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-bank-transfer-token',
+            ], 201),
+        ]);
+        $program = Program::create($this->programData());
+
+        $response = $this->post(route('donasi.store', $program->id), [
+            'amount' => '100.000',
+            'donor_name' => 'Donatur Tamu',
+            'donor_email' => 'tamu@example.com',
+        ])->assertRedirect();
+        $donation = Donation::firstOrFail();
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'payment_method' => Donation::PAYMENT_METHOD_MIDTRANS,
+            'midtrans_payment_preference' => Donation::PAYMENT_PREFERENCE_BANK_TRANSFER,
+            'status' => Donation::STATUS_PENDING,
+        ]);
+
+        $this->get($response->headers->get('Location'))
+            ->assertOk()
+            ->assertSee('Virtual Account bank')
+            ->assertSee('Lanjutkan pembayaran')
+            ->assertDontSee('Transfer manual');
+
+        Http::assertSent(fn (Request $request) => data_get($request->data(), 'enabled_payments') === ['bank_transfer']);
+    }
+
+    public function test_each_supported_payment_preference_limits_snap_to_the_selected_channel(): void
+    {
+        $this->configureMidtrans();
+        Http::preventStrayRequests();
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-channel-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-channel-token',
+            ], 201),
+        ]);
+        $program = Program::create($this->programData());
+        $paymentChannels = [
+            Donation::PAYMENT_PREFERENCE_BANK_TRANSFER => ['bank_transfer'],
+            Donation::PAYMENT_PREFERENCE_BCA_VA => ['bca_va'],
+            Donation::PAYMENT_PREFERENCE_BNI_VA => ['bni_va'],
+            Donation::PAYMENT_PREFERENCE_BRI_VA => ['bri_va'],
+            Donation::PAYMENT_PREFERENCE_MANDIRI_BILL => ['echannel'],
+            Donation::PAYMENT_PREFERENCE_PERMATA_VA => ['permata_va'],
+            Donation::PAYMENT_PREFERENCE_GOPAY => ['gopay'],
+            Donation::PAYMENT_PREFERENCE_SHOPEEPAY => ['shopeepay'],
+            Donation::PAYMENT_PREFERENCE_QRIS => ['qris'],
+            Donation::PAYMENT_PREFERENCE_CREDIT_CARD => ['credit_card'],
+        ];
+
+        foreach ($paymentChannels as $preference => $enabledPayments) {
+            $this->post(route('donasi.store', $program->id), [
+                'amount' => '100.000',
+                'donor_name' => 'Donatur Tamu',
+                'donor_email' => 'tamu@example.com',
+                'payment_preference' => $preference,
+            ])->assertRedirect();
+
+            $donation = Donation::query()->latest('id')->firstOrFail();
+
+            $this->assertSame($preference, $donation->midtrans_payment_preference);
+            $this->assertSame(Donation::STATUS_PENDING, $donation->status);
+            Http::assertSent(fn (Request $request) => data_get($request->data(), 'transaction_details.order_id') === $donation->midtrans_order_id
+                && data_get($request->data(), 'enabled_payments') === $enabledPayments);
+        }
     }
 
     public function test_unavailable_payment_preference_is_rejected(): void
@@ -106,17 +195,24 @@ class DonationBackendTest extends TestCase
             'amount' => '100.000',
             'donor_name' => 'Donatur Tamu',
             'donor_email' => 'tamu@example.com',
-            'payment_preference' => 'qris',
+            'payment_preference' => 'ovo',
         ])
             ->assertRedirect()
-            ->assertSessionHasErrors(['payment_preference']);
+            ->assertSessionHasErrors(['payment_preference' => 'Metode pembayaran tidak valid.']);
 
         $this->assertDatabaseCount('donations', 0);
     }
 
-    public function test_donation_is_not_created_when_midtrans_is_not_configured(): void
+    public function test_donation_is_not_created_when_midtrans_and_manual_transfer_are_unconfigured(): void
     {
-        config(['services.midtrans.server_key' => null]);
+        config([
+            'services.midtrans.server_key' => null,
+            'services.donation_bank' => [
+                'name' => null,
+                'account_number' => null,
+                'account_name' => null,
+            ],
+        ]);
         $program = Program::create($this->programData());
 
         $this->from(route('program.show', $program))
@@ -133,6 +229,43 @@ class DonationBackendTest extends TestCase
             ->assertDontSee('Periksa kembali data donasi Anda:');
 
         $this->assertDatabaseCount('donations', 0);
+    }
+
+    public function test_donation_uses_manual_transfer_as_a_fallback_when_midtrans_is_unconfigured(): void
+    {
+        config([
+            'services.midtrans.server_key' => null,
+            'services.donation_bank' => [
+                'name' => 'Bank Contoh',
+                'account_number' => '1234567890',
+                'account_name' => 'Yayasan Contoh',
+            ],
+        ]);
+        Http::preventStrayRequests();
+        $program = Program::create($this->programData());
+
+        $response = $this->post(route('donasi.store', $program->id), [
+            'amount' => '100.000',
+            'donor_name' => 'Donatur Tamu',
+            'donor_email' => 'tamu@example.com',
+        ]);
+        $donation = Donation::firstOrFail();
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'payment_method' => Donation::PAYMENT_METHOD_BANK_TRANSFER,
+            'status' => Donation::STATUS_PENDING,
+            'midtrans_attempt' => 0,
+        ]);
+
+        $this->get($response->headers->get('Location'))
+            ->assertOk()
+            ->assertSee('Transfer manual')
+            ->assertSee('1234567890')
+            ->assertSee('Yayasan Contoh')
+            ->assertSee('Unggah bukti pembayaran')
+            ->assertDontSee('Lanjutkan pembayaran');
     }
 
     public function test_admin_cannot_mark_donation_successful_without_a_payment_proof(): void
@@ -288,6 +421,7 @@ class DonationBackendTest extends TestCase
     {
         config([
             'services.midtrans.server_key' => 'test-server-key',
+            'services.midtrans.client_key' => 'test-client-key',
             'services.midtrans.snap_base_url' => 'https://app.sandbox.midtrans.com',
         ]);
     }

@@ -25,10 +25,15 @@ class DonationController extends Controller
     {
         $program = Program::active()->findOrFail($id);
         $validated = $request->validated();
+        $midtransConfigured = $this->midtrans->isConfigured();
+        $bankDetails = config('services.donation_bank', []);
+        $manualTransferConfigured = is_array($bankDetails)
+            && filled($bankDetails['name'] ?? null)
+            && filled($bankDetails['account_number'] ?? null);
 
-        if (! $this->midtrans->isConfigured()) {
+        if (! $midtransConfigured && ! $manualTransferConfigured) {
             return back()
-                ->withErrors(['payment_method' => 'Pembayaran online belum dikonfigurasi. Silakan hubungi pengelola.'])
+                ->withErrors(['payment_method' => 'Pembayaran online dan transfer manual belum dikonfigurasi.'])
                 ->withInput();
         }
 
@@ -43,8 +48,16 @@ class DonationController extends Controller
             'amount' => $validated['amount'],
             'message' => $validated['message'] ?? null,
             'is_anonymous' => $request->boolean('is_anonymous'),
+            'payment_method' => $midtransConfigured
+                ? null
+                : Donation::PAYMENT_METHOD_BANK_TRANSFER,
             'status' => Donation::STATUS_PENDING,
         ]);
+
+        if (! $midtransConfigured) {
+            return redirect()->to($this->checkoutUrl($donation))
+                ->with('warning', 'Pembayaran online sedang tidak tersedia. Anda dapat menggunakan transfer manual sebagai cadangan.');
+        }
 
         try {
             $finishUrl = $this->checkoutUrl($donation);
@@ -70,6 +83,8 @@ class DonationController extends Controller
         $donation->load(['program' => fn ($query) => $query->withRaised()]);
         $bankDetails = config('services.donation_bank', []);
         $bankDetails = is_array($bankDetails) ? $bankDetails : [];
+        $manualTransferConfigured = filled($bankDetails['name'] ?? null)
+            && filled($bankDetails['account_number'] ?? null);
         $terminalStatuses = ['cancel', 'deny', 'error', 'expire', 'failure'];
         $retryPaymentUrl = $donation->status === Donation::STATUS_PENDING
             && in_array($donation->midtrans_status, $terminalStatuses, true)
@@ -79,7 +94,28 @@ class DonationController extends Controller
                 ['donation' => $donation],
             )
             : null;
+        $canUseManualTransfer = $donation->status === Donation::STATUS_PENDING
+            && ! filled($donation->payment_proof_path)
+            && $donation->payment_submitted_at === null
+            && (
+                $donation->payment_method === Donation::PAYMENT_METHOD_BANK_TRANSFER
+                || (
+                    $donation->payment_method !== Donation::PAYMENT_METHOD_MIDTRANS
+                    && $donation->midtrans_attempt === 0
+                )
+                || in_array($donation->midtrans_status, $terminalStatuses, true)
+            )
+            && $manualTransferConfigured;
+        $manualPaymentUrl = $canUseManualTransfer
+            && $donation->payment_method !== Donation::PAYMENT_METHOD_BANK_TRANSFER
+            ? URL::temporarySignedRoute(
+                'donasi.manual.store',
+                now()->addDays(30),
+                ['donation' => $donation],
+            )
+            : null;
         $proofUrl = $donation->status === Donation::STATUS_PENDING
+            && $donation->payment_method !== Donation::PAYMENT_METHOD_MIDTRANS
             ? URL::temporarySignedRoute(
                 'donasi.proof.store',
                 now()->addDays(30),
@@ -94,7 +130,14 @@ class DonationController extends Controller
             )
             : null;
 
-        return view('pages.donation_checkout', compact('donation', 'bankDetails', 'proofUrl', 'reviewUrl', 'retryPaymentUrl'));
+        return view('pages.donation_checkout', compact(
+            'donation',
+            'bankDetails',
+            'proofUrl',
+            'reviewUrl',
+            'retryPaymentUrl',
+            'manualPaymentUrl',
+        ));
     }
 
     private function checkoutUrl(Donation $donation): string

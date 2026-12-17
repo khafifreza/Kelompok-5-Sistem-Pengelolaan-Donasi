@@ -83,54 +83,15 @@
 
             <div class="form-group">
                 <p class="payment-step-label">LANGKAH 2 · PILIH PEMBAYARAN</p>
-                <div class="payment-choice-grid" role="radiogroup" aria-label="Pilih metode pembayaran">
-                    <label class="payment-choice">
-                        <input type="radio" name="payment_preference" value="bank_transfer" @checked(old('payment_preference', 'bank_transfer') === 'bank_transfer') required>
-                        <span class="payment-choice-card">
-                            <span class="payment-method-icon"><i class="bi bi-bank"></i></span>
-                            <span class="payment-method-copy">
-                                <strong>Transfer Bank</strong>
-                                <small>BCA, BNI, BRI, Mandiri, Permata</small>
-                            </span>
-                        </span>
-                    </label>
-                    <label class="payment-choice">
-                        <input type="radio" name="payment_preference" value="gopay" @checked(old('payment_preference') === 'gopay') required>
-                        <span class="payment-choice-card">
-                            <span class="payment-method-icon"><i class="bi bi-phone"></i></span>
-                            <span class="payment-method-copy">
-                                <strong>GoPay</strong>
-                                <small>Bayar lewat aplikasi GoPay</small>
-                            </span>
-                        </span>
-                    </label>
-                    <label class="payment-choice">
-                        <input type="radio" name="payment_preference" value="shopeepay" @checked(old('payment_preference') === 'shopeepay') required>
-                        <span class="payment-choice-card">
-                            <span class="payment-method-icon"><i class="bi bi-wallet2"></i></span>
-                            <span class="payment-method-copy">
-                                <strong>ShopeePay</strong>
-                                <small>Bayar lewat aplikasi ShopeePay</small>
-                            </span>
-                        </span>
-                    </label>
-                    <label class="payment-choice">
-                        <input type="radio" name="payment_preference" value="credit_card" @checked(old('payment_preference') === 'credit_card') required>
-                        <span class="payment-choice-card">
-                            <span class="payment-method-icon"><i class="bi bi-credit-card"></i></span>
-                            <span class="payment-method-copy">
-                                <strong>Kartu Kredit/Debit</strong>
-                                <small>Pembayaran kartu melalui Midtrans</small>
-                            </span>
-                        </span>
-                    </label>
-                </div>
+                @include('pages.partials.payment-preferences', [
+                    'selectedPaymentPreference' => old('payment_preference'),
+                ])
                 @error('payment_preference')
                     <small class="text-danger" role="alert">{{ $message }}</small>
                 @enderror
                 <div class="payment-info-note">
                     <i class="bi bi-shield-check"></i>
-                    <span>Pembayaran diproses aman oleh Midtrans. Pilihan mengikuti metode yang aktif di akun merchant.</span>
+                    <span>Pembayaran diproses aman oleh Midtrans dan dikonfirmasi otomatis. Transfer manual hanya tersedia sebagai cadangan jika pembayaran online tidak tersedia.</span>
                 </div>
             </div>
 

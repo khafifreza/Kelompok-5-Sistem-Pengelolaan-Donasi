@@ -8,7 +8,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -47,6 +49,7 @@ class MidtransPaymentTest extends TestCase
         $this->get(route('program.show', $program))
             ->assertOk()
             ->assertSee('0.08%');
+        $this->assertSame('/api/midtrans/notifications', route('midtrans.notifications', [], false));
     }
 
     public function test_notification_with_invalid_signature_does_not_change_donation_status(): void
@@ -130,14 +133,27 @@ class MidtransPaymentTest extends TestCase
         $this->get($checkoutUrl)
             ->assertOk()
             ->assertSee('Pilih metode pembayaran')
-            ->assertSee('Transfer Bank')
+            ->assertSee('Virtual Account BCA')
+            ->assertSee('Virtual Account BNI')
+            ->assertSee('Virtual Account BRI')
+            ->assertSee('Mandiri Bill Payment')
+            ->assertSee('Virtual Account Permata')
+            ->assertSee('E-Wallet')
             ->assertSee('GoPay')
             ->assertSee('ShopeePay')
+            ->assertSee('QRIS')
             ->assertSee('Kartu Kredit/Debit')
+            ->assertDontSee('OVO')
+            ->assertDontSee('DANA')
             ->assertDontSee('Pilih di Midtrans');
 
-        $this->post($retryUrl, ['payment_preference' => 'shopeepay'])
-            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-retry-token');
+        $response = $this->post($retryUrl, ['payment_preference' => 'shopeepay'])
+            ->assertRedirect();
+        $checkoutUrl = $response->headers->get('Location');
+        $this->assertStringNotContainsString('app.sandbox.midtrans.com/snap/v2/vtweb', $checkoutUrl);
+        $this->get($checkoutUrl)
+            ->assertOk()
+            ->assertSee('data-snap-pay="snap-retry-token"', false);
 
         $this->assertDatabaseCount('donations', 1);
         $this->assertDatabaseHas('donations', [
@@ -150,6 +166,45 @@ class MidtransPaymentTest extends TestCase
         ]);
         Http::assertSent(fn (Request $request) => data_get($request->data(), 'transaction_details.order_id') === 'INV-MIDTRANS-RETRY-2'
             && data_get($request->data(), 'enabled_payments') === ['shopeepay']);
+    }
+
+    public function test_expired_payment_can_be_retried_with_qris(): void
+    {
+        $this->configureMidtrans();
+        $program = Program::create($this->programData());
+        $donation = Donation::create($this->donationData($program, [
+            'invoice' => 'INV-MIDTRANS-QRIS-RETRY',
+            'midtrans_order_id' => 'INV-MIDTRANS-QRIS-RETRY-1',
+            'midtrans_attempt' => 1,
+            'midtrans_status' => 'expire',
+        ]));
+        $retryUrl = URL::temporarySignedRoute(
+            'donasi.payments.retry',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+        Http::preventStrayRequests();
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'snap-qris-retry-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-qris-retry-token',
+            ], 201),
+        ]);
+
+        $response = $this->post($retryUrl, ['payment_preference' => 'qris'])
+            ->assertRedirect();
+        $checkoutUrl = $response->headers->get('Location');
+        $this->assertStringNotContainsString('app.sandbox.midtrans.com/snap/v2/vtweb', $checkoutUrl);
+        $this->get($checkoutUrl)
+            ->assertOk()
+            ->assertSee('data-snap-pay="snap-qris-retry-token"', false);
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'midtrans_attempt' => 2,
+            'midtrans_payment_preference' => Donation::PAYMENT_PREFERENCE_QRIS,
+        ]);
+        Http::assertSent(fn (Request $request) => data_get($request->data(), 'enabled_payments') === ['qris']);
     }
 
     public function test_retry_without_gateway_configuration_preserves_selected_payment_method(): void
@@ -202,14 +257,44 @@ class MidtransPaymentTest extends TestCase
         );
         Http::preventStrayRequests();
 
-        $this->post($retryUrl)
-            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/existing-snap-token');
+        $response = $this->post($retryUrl)->assertRedirect();
+        $checkoutUrl = $response->headers->get('Location');
+        $this->assertStringNotContainsString('app.sandbox.midtrans.com/snap/v2/vtweb', $checkoutUrl);
+        $this->get($checkoutUrl)
+            ->assertOk()
+            ->assertSee('data-snap-pay="existing-snap-token"', false);
 
         $this->assertDatabaseHas('donations', [
             'id' => $donation->id,
             'midtrans_attempt' => 1,
             'midtrans_order_id' => 'INV-MIDTRANS-RESUME-1',
         ]);
+    }
+
+    public function test_checkout_keeps_redirect_fallback_when_client_key_is_missing(): void
+    {
+        $this->configureMidtrans();
+        config(['services.midtrans.client_key' => null]);
+        $program = Program::create($this->programData());
+        $donation = Donation::create($this->donationData($program, [
+            'invoice' => 'INV-MIDTRANS-NO-CLIENT-KEY',
+            'midtrans_order_id' => 'INV-MIDTRANS-NO-CLIENT-KEY-1',
+            'midtrans_attempt' => 1,
+            'midtrans_status' => 'pending',
+            'midtrans_snap_token' => 'redirect-fallback-token',
+            'midtrans_redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/redirect-fallback-token',
+        ]));
+        $checkoutUrl = URL::temporarySignedRoute(
+            'donasi.checkout',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+
+        $this->get($checkoutUrl)
+            ->assertOk()
+            ->assertSee('href="https://app.sandbox.midtrans.com/snap/v2/vtweb/redirect-fallback-token"', false)
+            ->assertDontSee('snap.js')
+            ->assertDontSee('data-snap-pay=');
     }
 
     public function test_ambiguous_gateway_timeout_does_not_offer_a_new_payment_attempt(): void
@@ -231,7 +316,8 @@ class MidtransPaymentTest extends TestCase
         $this->get($response->headers->get('Location'))
             ->assertOk()
             ->assertSee('Jangan lakukan pembayaran ulang')
-            ->assertDontSee('Coba pembayaran lagi');
+            ->assertDontSee('Coba pembayaran lagi')
+            ->assertDontSee('Gunakan transfer manual');
 
         $this->assertDatabaseCount('donations', 1);
     }
@@ -256,10 +342,160 @@ class MidtransPaymentTest extends TestCase
         ]);
     }
 
+    public function test_expired_midtrans_payment_can_switch_to_manual_transfer_and_submit_proof(): void
+    {
+        Storage::fake('local');
+        config([
+            'services.donation_bank' => [
+                'name' => 'Bank Contoh',
+                'account_number' => '1234567890',
+                'account_name' => 'Yayasan Contoh',
+            ],
+        ]);
+        $program = Program::create($this->programData());
+        $donation = Donation::create($this->donationData($program, [
+            'invoice' => 'INV-MIDTRANS-MANUAL',
+            'midtrans_order_id' => 'INV-MIDTRANS-MANUAL-1',
+            'midtrans_attempt' => 1,
+            'midtrans_status' => 'expire',
+            'midtrans_payment_type' => 'bca_va',
+        ]));
+        $manualUrl = URL::temporarySignedRoute(
+            'donasi.manual.store',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+
+        $response = $this->post($manualUrl)->assertRedirect();
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'payment_method' => Donation::PAYMENT_METHOD_BANK_TRANSFER,
+            'midtrans_status' => 'expire',
+            'status' => Donation::STATUS_PENDING,
+        ]);
+
+        $this->get($response->headers->get('Location'))
+            ->assertOk()
+            ->assertSee('Transfer manual')
+            ->assertDontSee('BCA Virtual Account')
+            ->assertSee('1234567890')
+            ->assertSee('Unggah bukti pembayaran')
+            ->assertDontSee('Lanjutkan pembayaran');
+
+        $proofUrl = URL::temporarySignedRoute(
+            'donasi.proof.store',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+        $this->post($proofUrl, [
+            'payment_proof' => UploadedFile::fake()->image('bukti.jpg'),
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Bukti pembayaran diterima. Donasi menunggu verifikasi admin.');
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'payment_method' => Donation::PAYMENT_METHOD_BANK_TRANSFER,
+            'status' => Donation::STATUS_PENDING,
+        ]);
+        $this->assertNotNull($donation->fresh()->payment_submitted_at);
+        $proofPath = $donation->fresh()->payment_proof_path;
+        $this->assertIsString($proofPath);
+        Storage::disk('local')->assertExists($proofPath);
+
+        $retryUrl = URL::temporarySignedRoute(
+            'donasi.payments.retry',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+        $this->post($retryUrl, ['payment_preference' => 'bank_transfer'])->assertConflict();
+    }
+
+    public function test_manual_fallback_and_proof_submission_are_rejected_while_midtrans_is_active(): void
+    {
+        Storage::fake('local');
+        config([
+            'services.donation_bank' => [
+                'name' => 'Bank Contoh',
+                'account_number' => '1234567890',
+                'account_name' => 'Yayasan Contoh',
+            ],
+        ]);
+        $program = Program::create($this->programData());
+        $donation = Donation::create($this->donationData($program, [
+            'invoice' => 'INV-MIDTRANS-ACTIVE',
+            'midtrans_order_id' => 'INV-MIDTRANS-ACTIVE-1',
+            'midtrans_attempt' => 1,
+            'midtrans_status' => 'pending',
+        ]));
+        $manualUrl = URL::temporarySignedRoute(
+            'donasi.manual.store',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+        $proofUrl = URL::temporarySignedRoute(
+            'donasi.proof.store',
+            now()->addHour(),
+            ['donation' => $donation],
+        );
+
+        $this->post($manualUrl)->assertConflict();
+        $this->post($proofUrl, [
+            'payment_proof' => UploadedFile::fake()->image('bukti.jpg'),
+        ])->assertConflict();
+
+        $this->assertDatabaseHas('donations', [
+            'id' => $donation->id,
+            'payment_method' => Donation::PAYMENT_METHOD_MIDTRANS,
+            'status' => Donation::STATUS_PENDING,
+            'payment_proof_path' => null,
+            'payment_submitted_at' => null,
+        ]);
+    }
+
+    public function test_admin_can_distinguish_waiting_and_failed_midtrans_payments(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $program = Program::create($this->programData());
+        Donation::create($this->donationData($program, [
+            'invoice' => 'INV-MIDTRANS-MONITOR',
+            'midtrans_order_id' => 'INV-MIDTRANS-MONITOR-1',
+            'midtrans_attempt' => 1,
+            'midtrans_status' => 'pending',
+            'midtrans_payment_preference' => Donation::PAYMENT_PREFERENCE_BANK_TRANSFER,
+        ]));
+        Donation::create($this->donationData($program, [
+            'invoice' => 'INV-MIDTRANS-ERROR',
+            'midtrans_order_id' => 'INV-MIDTRANS-ERROR-1',
+            'midtrans_attempt' => 1,
+            'midtrans_status' => 'error',
+            'midtrans_payment_preference' => Donation::PAYMENT_PREFERENCE_GOPAY,
+        ]));
+
+        $this->actingAs($admin)
+            ->get(route('admin.donasi', ['status' => Donation::STATUS_PENDING]))
+            ->assertOk()
+            ->assertSee('Menunggu pembayaran Midtrans')
+            ->assertSee('Status Midtrans: pending')
+            ->assertSee('Transfer Bank (Virtual Account)')
+            ->assertSee('GoPay')
+            ->assertSee('Menunggu sejak')
+            ->assertSee('Gagal menyiapkan pembayaran')
+            ->assertSee('Status Midtrans: error')
+            ->assertDontSee('Konfirmasi pembayaran')
+            ->assertDontSee('Tandai gagal');
+
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Lihat transaksi tertunda');
+    }
+
     private function configureMidtrans(): void
     {
         config([
             'services.midtrans.server_key' => 'test-server-key',
+            'services.midtrans.client_key' => 'test-client-key',
             'services.midtrans.snap_base_url' => 'https://app.sandbox.midtrans.com',
         ]);
     }
