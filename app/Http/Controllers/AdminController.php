@@ -63,7 +63,8 @@ class AdminController extends Controller
 
     public function donationProof(Donation $donation): StreamedResponse
     {
-        $proofPath = $donation->getRawOriginal('payment_proof_path');
+        $proofPath = $donation->getRawOriginal('payment_proof_path')
+            ?? $donation->getRawOriginal('payment_proof');
 
         abort_unless(
             is_string($proofPath) && Storage::disk('local')->exists($proofPath),

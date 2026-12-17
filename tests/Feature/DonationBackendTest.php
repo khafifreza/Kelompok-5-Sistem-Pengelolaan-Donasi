@@ -10,8 +10,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DonationBackendTest extends TestCase
@@ -75,7 +73,6 @@ class DonationBackendTest extends TestCase
             'amount' => 100000,
             'payment_method' => Donation::PAYMENT_METHOD_MIDTRANS,
             'is_anonymous' => true,
-            'payment_method' => Donation::PAYMENT_BANK_TRANSFER,
             'status' => Donation::STATUS_PENDING,
             'midtrans_status' => 'pending',
             'midtrans_payment_preference' => 'gopay',
@@ -189,7 +186,7 @@ class DonationBackendTest extends TestCase
             ->assertOk()
             ->assertSee($program->title)
             ->assertDontSee($otherProgram->title)
-            ->assertSee('Lanjutkan pembayaran')
+            ->assertSee('Transfer & kirim bukti')
             ->assertDontSee('Beri ulasan');
     }
 
