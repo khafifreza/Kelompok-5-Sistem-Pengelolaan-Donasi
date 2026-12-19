@@ -1787,6 +1787,15 @@ body {
     font-size: 16px;
 }
 
+.payment-info-note > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.payment-info-note .checkout-details {
+    margin: 8px 0;
+}
+
 .bank-transfer-card {
     margin-top: 18px;
     padding: 18px;

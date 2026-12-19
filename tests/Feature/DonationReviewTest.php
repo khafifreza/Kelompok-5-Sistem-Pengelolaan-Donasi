@@ -145,7 +145,7 @@ class DonationReviewTest extends TestCase
             'donor_email' => 'donatur@example.com',
             'amount' => 100000,
             'is_anonymous' => false,
-            'payment_method' => Donation::PAYMENT_METHOD_MIDTRANS,
+            'payment_method' => Donation::PAYMENT_METHOD_BANK_TRANSFER,
             'status' => Donation::STATUS_SUCCESS,
             'paid_at' => now(),
         ], $overrides);

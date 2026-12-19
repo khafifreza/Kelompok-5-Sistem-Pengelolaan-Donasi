@@ -56,7 +56,9 @@ class HomeController extends Controller
             'status' => match ($donation->status) {
                 Donation::STATUS_SUCCESS => 'Berhasil',
                 Donation::STATUS_PENDING => $donation->payment_proof_path
-                    ? 'Menunggu verifikasi admin'
+                    ? (filled($donation->payment_proof_rejection_reason)
+                        ? 'Bukti perlu diperbaiki'
+                        : 'Menunggu verifikasi admin')
                     : 'Menunggu pembayaran',
                 Donation::STATUS_FAILED => 'Gagal',
             },
@@ -69,10 +71,10 @@ class HomeController extends Controller
                 ? URL::temporarySignedRoute('donasi.checkout', now()->addDays(30), ['donation' => $donation])
                 : null,
             'payment_action' => $donation->payment_proof_path
-                ? 'Lihat status pembayaran'
-                : ($donation->payment_method === Donation::PAYMENT_METHOD_MIDTRANS
-                    ? 'Lanjutkan pembayaran'
-                    : 'Transfer & kirim bukti'),
+                ? (filled($donation->payment_proof_rejection_reason)
+                    ? 'Unggah ulang bukti'
+                    : 'Lihat status pembayaran')
+                : 'Transfer & kirim bukti',
             'review_url' => $donation->status === Donation::STATUS_SUCCESS && $donation->review_rating === null
                 ? URL::temporarySignedRoute('donasi.checkout', now()->addDays(30), ['donation' => $donation])
                 : null,

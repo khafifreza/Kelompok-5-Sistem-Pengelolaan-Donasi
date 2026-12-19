@@ -6,7 +6,7 @@
     <div>
         <div class="breadcrumb-custom">Manajemen Keuangan</div>
         <h1 class="page-title">Donasi Masuk</h1>
-        <p class="page-subtitle">Pantau pembayaran Midtrans dan verifikasi bukti transfer manual.</p>
+        <p class="page-subtitle">Cocokkan nominal dan rekening tujuan dengan mutasi rekening resmi sebelum mengonfirmasi pembayaran. Jangan hanya mengandalkan gambar bukti.</p>
     </div>
 </div>
 
@@ -48,7 +48,6 @@
                     <th>Nominal</th>
                     <th>Metode Pembayaran</th>
                     <th>Bukti Transfer</th>
-                    <th>Status Gateway</th>
                     <th>Tanggal</th>
                     <th>Status &amp; Aksi</th>
                 </tr>
@@ -65,24 +64,7 @@
                         </td>
                         <td>{{ $donation->program->title }}</td>
                         <td><strong>{{ \App\Models\Program::rupiah($donation->amount) }}</strong></td>
-                        <td>
-                            @if($donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS)
-                                @if($donation->status === \App\Models\Donation::STATUS_SUCCESS && filled($donation->midtrans_payment_type))
-                                    {{ $donation->paymentMethodLabel() }}
-                                @elseif($donation->midtrans_payment_preference === \App\Models\Donation::PAYMENT_PREFERENCE_BANK_TRANSFER)
-                                    Transfer Bank (Virtual Account)
-                                @elseif(filled($donation->midtrans_payment_preference))
-                                    {{ $donation->paymentPreferenceLabel($donation->midtrans_payment_preference) }}
-                                @else
-                                    Belum dipilih
-                                @endif
-                                <small class="d-block text-muted">via Midtrans</small>
-                            @elseif($donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_BANK_TRANSFER)
-                                Transfer manual
-                            @else
-                                {{ $donation->paymentMethodLabel() }}
-                            @endif
-                        </td>
+                        <td>{{ $donation->paymentMethodLabel() }}</td>
                         <td>
                             @if($donation->payment_proof_path)
                                 <a class="btn btn-outline-custom btn-sm" href="{{ route('admin.donations.proof', $donation) }}">
@@ -92,66 +74,51 @@
                                 <span class="text-muted">Belum diunggah</span>
                             @endif
                         </td>
-                        <td>
-                            @if($donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS)
-                                <strong>Midtrans</strong>
-                                <small class="d-block text-muted">Status Midtrans: {{ $donation->midtrans_status ?? 'belum dimulai' }}</small>
-                            @elseif($donation->payment_proof_path)
-                                <span class="text-muted">Bukti transfer diterima</span>
-                            @else
-                                <span class="text-muted">-</span>
-                            @endif
-                        </td>
                         <td>{{ $donation->created_at->locale('id')->isoFormat('D MMM YYYY') }}</td>
                         <td>
                             @if($donation->status === \App\Models\Donation::STATUS_PENDING)
-                                @if($donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS)
-                                    @switch($donation->midtrans_status)
-                                        @case('pending')
-                                            <span class="badge text-bg-warning">Menunggu pembayaran Midtrans</span>
-                                            <small class="d-block text-muted">Menunggu sejak {{ $donation->created_at->locale('id')->diffForHumans() }}</small>
-                                            @break
-                                        @case('creating')
-                                            <span class="badge text-bg-info">Menyiapkan pembayaran Midtrans</span>
-                                            @break
-                                        @case('error')
-                                            <span class="badge text-bg-danger">Gagal menyiapkan pembayaran</span>
-                                            <small class="d-block text-muted">Donatur perlu mencoba pembayaran kembali.</small>
-                                            @break
-                                        @case('unknown')
-                                            <span class="badge text-bg-warning">Status transaksi perlu diperiksa</span>
-                                            <small class="d-block text-muted">Jangan ulangi pembayaran sebelum status dipastikan.</small>
-                                            @break
-                                        @case('cancel')
-                                        @case('deny')
-                                        @case('expire')
-                                        @case('failure')
-                                            <span class="badge text-bg-danger">Pembayaran Midtrans tidak berhasil</span>
-                                            <small class="d-block text-muted">Donatur dapat mencoba kembali pembayaran.</small>
-                                            @break
-                                        @default
-                                            <span class="badge text-bg-secondary">Status Midtrans: {{ $donation->midtrans_status ?? 'belum dimulai' }}</span>
-                                    @endswitch
-                                @else
-                                    <div class="d-flex flex-wrap gap-2">
-                                        @if($donation->payment_proof_path)
+                                <div class="d-flex flex-wrap gap-2">
+                                    @if($donation->payment_proof_path)
+                                        @if(filled($donation->payment_proof_rejection_reason))
+                                            <span class="badge text-bg-danger">Menunggu bukti pengganti</span>
+                                            <small class="d-block text-muted">{{ $donation->payment_proof_rejection_reason }}</small>
+                                        @else
                                             <form method="POST" action="{{ route('admin.donations.update', $donation) }}">
                                                 @csrf
                                                 @method('PATCH')
                                                 <input type="hidden" name="status" value="success">
                                                 <button class="btn btn-primary btn-sm" type="submit">Konfirmasi pembayaran</button>
                                             </form>
-                                        @else
-                                            <span class="badge text-bg-warning">Menunggu bukti transfer</span>
+                                            <form method="POST" action="{{ route('admin.donations.update', $donation) }}" class="mt-2">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="status" value="proof_rejected">
+                                                @php($rejectionReasonField = 'rejection_reason_'.$donation->id)
+                                                <label class="form-label small" for="{{ $rejectionReasonField }}">Minta bukti ulang</label>
+                                                <textarea
+                                                    class="form-control-custom"
+                                                    id="{{ $rejectionReasonField }}"
+                                                    name="{{ $rejectionReasonField }}"
+                                                    rows="2"
+                                                    maxlength="500"
+                                                    required
+                                                >{{ old($rejectionReasonField) }}</textarea>
+                                                @error($rejectionReasonField)
+                                                    <small class="text-danger" role="alert">{{ $message }}</small>
+                                                @enderror
+                                                <button class="btn btn-outline-danger btn-sm mt-1" type="submit">Minta bukti ulang</button>
+                                            </form>
                                         @endif
-                                        <form method="POST" action="{{ route('admin.donations.update', $donation) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="status" value="failed">
-                                            <button class="btn btn-outline-danger btn-sm" type="submit">Tandai gagal</button>
-                                        </form>
-                                    </div>
-                                @endif
+                                    @else
+                                        <span class="badge text-bg-warning">Menunggu bukti transfer</span>
+                                    @endif
+                                    <form method="POST" action="{{ route('admin.donations.update', $donation) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="status" value="failed">
+                                        <button class="btn btn-outline-danger btn-sm" type="submit">Tandai gagal</button>
+                                    </form>
+                                </div>
                             @elseif($donation->status === \App\Models\Donation::STATUS_SUCCESS)
                                 <span class="status-badge berhasil">Berhasil</span>
                             @else
@@ -160,7 +127,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="9" class="text-center">Belum ada transaksi yang cocok.</td></tr>
+                    <tr><td colspan="8" class="text-center">Belum ada transaksi yang cocok.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreDonationRequest extends FormRequest
 {
@@ -19,13 +20,17 @@ class StoreDonationRequest extends FormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, string|\Stringable>>
      */
     public function rules(): array
     {
         return [
             'amount' => ['required', 'integer', 'min:10000', 'max:1000000000'],
-            'payment_preference' => ['nullable', 'string', 'in:bank_transfer,bca_va,bni_va,bri_va,echannel,permata_va,gopay,shopeepay,qris,credit_card'],
+            'payment_method_id' => [
+                'required',
+                'integer',
+                Rule::exists('payment_methods', 'id')->where('is_active', true),
+            ],
             'donor_name' => [$this->user() ? 'nullable' : 'required', 'string', 'max:100'],
             'donor_email' => [$this->user() ? 'nullable' : 'required', 'email', 'max:255'],
             'message' => ['nullable', 'string', 'max:500'],
@@ -43,9 +48,8 @@ class StoreDonationRequest extends FormRequest
             'amount.integer' => 'Nominal donasi harus berupa angka.',
             'amount.min' => 'Minimal donasi Rp 10.000.',
             'amount.max' => 'Maksimal donasi Rp 1.000.000.000.',
-            'payment_method.required' => 'Metode pembayaran wajib dipilih.',
-            'payment_method.in' => 'Metode pembayaran tidak valid.',
-            'payment_preference.in' => 'Metode pembayaran tidak valid.',
+            'payment_method_id.required' => 'Metode pembayaran wajib dipilih.',
+            'payment_method_id.exists' => 'Metode pembayaran tidak tersedia.',
             'payment_proof.required' => 'Bukti transfer wajib diunggah.',
             'payment_proof.file' => 'Bukti transfer harus berupa file.',
             'payment_proof.mimes' => 'Bukti transfer harus berformat JPG, PNG, WEBP, atau PDF.',
@@ -66,7 +70,7 @@ class StoreDonationRequest extends FormRequest
     {
         return [
             'amount' => 'nominal donasi',
-            'payment_method' => 'metode pembayaran',
+            'payment_method_id' => 'metode pembayaran',
             'payment_proof' => 'bukti transfer',
             'donor_name' => 'nama donatur',
             'donor_email' => 'email donatur',

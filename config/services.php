@@ -41,10 +41,4 @@ return [
         'account_name' => env('DONATION_BANK_ACCOUNT_NAME'),
     ],
 
-    'midtrans' => [
-        'server_key' => env('MIDTRANS_SERVER_KEY'),
-        'client_key' => env('MIDTRANS_CLIENT_KEY'),
-        'snap_base_url' => env('MIDTRANS_SNAP_BASE_URL', 'https://app.sandbox.midtrans.com'),
-    ],
-
 ];

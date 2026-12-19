@@ -37,6 +37,7 @@
 <div class="quick-actions">
     <a href="{{ route('admin.program') }}" class="quick-action-btn"><i class="bi bi-plus-circle"></i><span>Kelola Program</span></a>
     <a href="{{ route('admin.donasi') }}" class="quick-action-btn"><i class="bi bi-wallet2"></i><span>Kelola Donasi</span></a>
+    <a href="{{ route('admin.payment-methods.index') }}" class="quick-action-btn"><i class="bi bi-credit-card"></i><span>Metode Pembayaran</span></a>
     <a href="{{ route('admin.donatur') }}" class="quick-action-btn"><i class="bi bi-people"></i><span>Data Donatur</span></a>
     <a href="{{ route('admin.laporan') }}" class="quick-action-btn"><i class="bi bi-bar-chart"></i><span>Lihat Laporan</span></a>
 </div>
@@ -71,12 +72,10 @@
                                         <span class="status-badge berhasil">Berhasil</span>
                                     @elseif($donation->status === \App\Models\Donation::STATUS_PENDING)
                                         <span class="status-badge pending">
-                                            @if($donation->payment_method === \App\Models\Donation::PAYMENT_METHOD_MIDTRANS)
-                                                Menunggu pembayaran
-                                            @elseif($donation->payment_proof_path)
+                                            @if($donation->payment_proof_path)
                                                 Menunggu verifikasi
                                             @else
-                                                Menunggu bukti transfer
+                                                Menunggu pembayaran
                                             @endif
                                         </span>
                                     @else

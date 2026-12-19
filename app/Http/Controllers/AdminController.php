@@ -317,11 +317,16 @@ class AdminController extends Controller
 
     public function updateDonation(Request $request, Donation $donation): RedirectResponse
     {
+        $rejectionReasonField = 'rejection_reason_'.$donation->id;
         $validated = $request->validate([
-            'status' => ['required', 'in:success,failed'],
+            'status' => ['required', 'in:success,failed,proof_rejected'],
+            $rejectionReasonField => ['required_if:status,proof_rejected', 'nullable', 'string', 'max:500'],
+        ], [
+            $rejectionReasonField.'.required_if' => 'Alasan bukti perlu diperbaiki wajib diisi.',
+            $rejectionReasonField.'.max' => 'Alasan maksimal 500 karakter.',
         ]);
 
-        DB::transaction(function () use ($donation, $validated): void {
+        DB::transaction(function () use ($donation, $validated, $rejectionReasonField): void {
             $lockedDonation = Donation::query()
                 ->whereKey($donation->id)
                 ->lockForUpdate()
@@ -329,11 +334,13 @@ class AdminController extends Controller
 
             abort_unless($lockedDonation->status === Donation::STATUS_PENDING, 409);
 
-            if ($lockedDonation->payment_method === Donation::PAYMENT_METHOD_MIDTRANS) {
-                abort(409, 'Transaksi pembayaran terdahulu tidak dapat dikonfirmasi secara manual.');
-            }
-
             if ($validated['status'] === Donation::STATUS_SUCCESS) {
+                if (filled($lockedDonation->payment_proof_rejection_reason)) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Bukti terbaru belum diunggah setelah bukti sebelumnya ditolak.',
+                    ]);
+                }
+
                 if (
                     ! $lockedDonation->payment_proof_path
                     || ! Storage::disk('local')->exists($lockedDonation->payment_proof_path)
@@ -348,9 +355,26 @@ class AdminController extends Controller
                 return;
             }
 
+            if ($validated['status'] === 'proof_rejected') {
+                if (
+                    ! $lockedDonation->payment_proof_path
+                    || ! Storage::disk('local')->exists($lockedDonation->payment_proof_path)
+                ) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Tidak ada bukti transfer yang dapat ditolak.',
+                    ]);
+                }
+
+                $lockedDonation->payment_proof_rejection_reason = $validated[$rejectionReasonField];
+                $lockedDonation->save();
+
+                return;
+            }
+
             $lockedDonation->update([
                 'status' => Donation::STATUS_FAILED,
                 'paid_at' => null,
+                'payment_proof_rejection_reason' => null,
             ]);
         });
 
