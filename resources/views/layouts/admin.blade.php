@@ -34,6 +34,11 @@
                 </a>
             </li>
             <li>
+                <a href="{{ route('admin.payment-methods.index') }}" class="{{ request()->routeIs('admin.payment-methods.*') ? 'active' : '' }}">
+                    <i class="bi bi-credit-card"></i> Metode Pembayaran
+                </a>
+            </li>
+            <li>
                 <a href="{{ route('admin.program') }}" class="{{ request()->routeIs('admin.program') ? 'active' : '' }}">
                     <i class="bi bi-grid"></i> Kelola Program
                 </a>

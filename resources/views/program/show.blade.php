@@ -48,23 +48,30 @@
         <div class="modal-header">
             <span class="modal-eyebrow">LANGKAH 1 DARI 2 · DETAIL DONASI</span>
             <h2>Donasi untuk: {{ $program['title'] }}</h2>
-            <p>Isi nominal dan data donatur, lalu pilih cara pembayaran.</p>
+            <p>Isi nominal dan data donatur, pilih metode, lalu ikuti instruksi pembayaran.</p>
         </div>
         
-        <form method="POST" action="{{ route('donasi.store', $program['id']) }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('donasi.store', $program['id']) }}">
             @csrf
             <input type="hidden" name="_form" value="donation">
-            @if(old('_form') === 'donation' && $errors->has('payment_method'))
+            @if(old('_form') === 'donation' && $errors->has('payment_method_id'))
                 <div class="alert alert-warning" role="alert">
-                    <strong>Pembayaran online belum siap.</strong>
-                    <p class="mb-0">Konfigurasi Midtrans belum tersedia, jadi donasi belum tersimpan. Silakan hubungi pengelola.</p>
+                    <strong>Metode pembayaran belum tersedia.</strong>
+                    <p class="mb-0">{{ $errors->first('payment_method_id') }}</p>
                 </div>
-            @elseif(old('_form') === 'donation' && $errors->any())
+            @endif
+            @php
+                $donationErrors = $errors->getMessages();
+                unset($donationErrors['payment_method_id']);
+            @endphp
+            @if(old('_form') === 'donation' && count($donationErrors) > 0)
                 <div class="alert alert-danger" role="alert">
                     <p class="mb-1">Periksa kembali data donasi Anda:</p>
                     <ul class="mb-0">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
+                        @foreach($donationErrors as $messages)
+                            @foreach($messages as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
                         @endforeach
                     </ul>
                 </div>
@@ -82,17 +89,46 @@
             </div>
 
             <div class="form-group">
-                <p class="payment-step-label">LANGKAH 2 · PILIH PEMBAYARAN</p>
-                @include('pages.partials.payment-preferences', [
-                    'selectedPaymentPreference' => old('payment_preference'),
-                ])
-                @error('payment_preference')
-                    <small class="text-danger" role="alert">{{ $message }}</small>
-                @enderror
-                <div class="payment-info-note">
-                    <i class="bi bi-shield-check"></i>
-                    <span>Pembayaran diproses aman oleh Midtrans dan dikonfirmasi otomatis. Transfer manual hanya tersedia sebagai cadangan jika pembayaran online tidak tersedia.</span>
-                </div>
+                <p class="payment-step-label">LANGKAH 2 · PILIH METODE PEMBAYARAN</p>
+                @if($manualTransferConfigured)
+                    <div class="payment-choice-grid">
+                        @foreach($paymentMethods as $paymentMethod)
+                            <label class="payment-choice">
+                                <input
+                                    type="radio"
+                                    name="payment_method_id"
+                                    value="{{ $paymentMethod->id }}"
+                                    @checked((string) old('payment_method_id') === (string) $paymentMethod->id)
+                                    required
+                                >
+                                <span class="payment-choice-card">
+                                    <span class="payment-method-icon">
+                                        <i class="bi {{ $paymentMethod->type === \App\Models\PaymentMethod::TYPE_QRIS ? 'bi-qr-code' : 'bi-bank' }}"></i>
+                                    </span>
+                                    <span class="payment-method-copy">
+                                        <strong>{{ $paymentMethod->name }}</strong>
+                                        @if($paymentMethod->type === \App\Models\PaymentMethod::TYPE_QRIS)
+                                            <small>QRIS · scan setelah donasi dicatat</small>
+                                            @if($paymentMethod->qrImageUrl())
+                                                <img src="{{ $paymentMethod->qrImageUrl() }}" alt="QRIS {{ $paymentMethod->name }}" style="display: block; max-width: 160px; max-height: 160px; margin-top: 0.75rem;">
+                                            @endif
+                                        @else
+                                            <small>{{ $paymentMethod->account_number }} · {{ $paymentMethod->account_name }}</small>
+                                        @endif
+                                        @if(filled($paymentMethod->instructions))
+                                            <small>{{ $paymentMethod->instructions }}</small>
+                                        @endif
+                                    </span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="alert alert-warning" role="alert">
+                        <strong>Metode pembayaran belum tersedia.</strong>
+                        <p class="mb-0">Pengelola belum mengatur metode pembayaran. Donasi belum bisa dilanjutkan.</p>
+                    </div>
+                @endif
             </div>
 
             @guest
@@ -127,7 +163,7 @@
                 @enderror
             </div>
 
-            <button type="submit" class="modal-btn">Lanjutkan ke pembayaran <i class="bi bi-arrow-right"></i></button>
+            <button type="submit" class="modal-btn" @disabled(! $manualTransferConfigured)>Lanjutkan ke pembayaran <i class="bi bi-arrow-right"></i></button>
         </form>
     </div>
 </div>

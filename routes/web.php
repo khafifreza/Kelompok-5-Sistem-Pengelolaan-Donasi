@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminPaymentMethodController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DonationController;
 use App\Http\Controllers\DonationPaymentController;
@@ -21,15 +22,9 @@ Route::get('/donasi/{donation}/pembayaran', [DonationController::class, 'checkou
 Route::post('/donasi/{donation}/bukti-pembayaran', [DonationPaymentController::class, 'storeProof'])
     ->middleware('signed')
     ->name('donasi.proof.store');
-Route::post('/donasi/{donation}/pembayaran-manual', [DonationPaymentController::class, 'useManualTransfer'])
-    ->middleware('signed')
-    ->name('donasi.manual.store');
 Route::post('/donasi/{donation}/ulasan', [DonationPaymentController::class, 'storeReview'])
     ->middleware('signed')
     ->name('donasi.reviews.store');
-Route::post('/donasi/{donation}/retry', [DonationPaymentController::class, 'retry'])
-    ->middleware('signed')
-    ->name('donasi.payments.retry');
 // Auth
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'processLogin'])->middleware('throttle:login')->name('login.process');
@@ -48,6 +43,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/penyaluran', [AdminController::class, 'penyaluran'])->name('penyaluran');
     Route::get('/donatur', [AdminController::class, 'donatur'])->name('donatur');
     Route::get('/laporan', [AdminController::class, 'laporan'])->name('laporan');
+    Route::get('/pembayaran', [AdminPaymentMethodController::class, 'index'])->name('payment-methods.index');
+    Route::post('/pembayaran/rekening', [AdminPaymentMethodController::class, 'storeBank'])->name('payment-methods.banks.store');
+    Route::put('/pembayaran/rekening/{paymentMethod}', [AdminPaymentMethodController::class, 'updateBank'])->name('payment-methods.banks.update');
+    Route::delete('/pembayaran/rekening/{paymentMethod}', [AdminPaymentMethodController::class, 'destroyBank'])->name('payment-methods.banks.destroy');
+    Route::put('/pembayaran/qris', [AdminPaymentMethodController::class, 'updateQris'])->name('payment-methods.qris.update');
     Route::post('/program', [AdminController::class, 'storeProgram'])->name('programs.store');
     Route::put('/program/{program}', [AdminController::class, 'updateProgram'])->name('programs.update');
     Route::delete('/program/{program}', [AdminController::class, 'destroyProgram'])->name('programs.destroy');

@@ -32,6 +32,7 @@ if (-not (Test-Path database\database.sqlite)) {
 
 php artisan key:generate
 php artisan migrate
+php artisan storage:link
 ```
 
 Jika ingin mengisi data contoh, jalankan seeder:
@@ -93,37 +94,30 @@ Tabel pendukung Laravel seperti cache, queue, sesi, dan reset password tidak
 memiliki relasi foreign key domain pada ERD ini. Lihat [tabel dan relasi
 database](docs/database-relations.md) untuk rincian kolom dan indeks.
 
-Donasi baru menggunakan Midtrans Snap dan tetap berstatus `pending` sampai
-notifikasi payment gateway yang valid mengonfirmasi pembayaran. Isi
-`MIDTRANS_SERVER_KEY` dan `MIDTRANS_CLIENT_KEY` di `.env` sesuai lingkungan
-Midtrans. Untuk produksi, gunakan kedua key production dan atur
-`MIDTRANS_SNAP_BASE_URL=https://app.midtrans.com` serta `APP_URL` ke domain
-HTTPS aplikasi. Client Key digunakan oleh Snap.js di browser; Server Key hanya
-digunakan di backend. Di Midtrans Merchant Portal, atur Payment Notification
-URL ke `https://<domain-aplikasi>/api/midtrans/notifications`. Endpoint ini
-berada pada rute API tanpa middleware CSRF browser, dan tetap memvalidasi
-signature serta nominal transaksi. Server lokal memerlukan URL publik agar
-webhook dapat diterima.
+Metode pembayaran dikelola admin melalui menu **Metode Pembayaran**. Admin
+dapat menambahkan beberapa rekening bank dan mengatur satu QRIS, lalu
+mengaktifkan atau menonaktifkan masing-masing metode. Donatur hanya melihat
+metode aktif, memilih salah satunya, membayar sesuai instruksi, lalu mengunggah
+bukti (gambar JPG, PNG, atau WEBP maksimal 2 MB). Bukti disimpan di storage
+privat dan harus diverifikasi admin sebelum donasi dihitung sebagai dana
+terkumpul. Detail rekening atau QR yang dipilih disimpan pada transaksi agar
+tetap cocok dengan instruksi saat pembayaran dibuat. Nilai lama
+`DONATION_BANK_*` di `.env` hanya menjadi fallback untuk checkout transaksi
+transfer lama yang belum memiliki snapshot.
 
-Pilihan pembayaran melalui Midtrans Snap mencakup Virtual Account BCA, BNI,
-BRI, Permata, Mandiri Bill Payment, GoPay, ShopeePay, QRIS, dan kartu
-kredit/debit. Mandiri menggunakan Bill Payment, bukan Virtual Account. QRIS
-dapat dibayar dengan aplikasi bank atau e-wallet yang mendukung QRIS; OVO dan
-DANA tidak ditawarkan sebagai kanal Snap tersendiri oleh integrasi ini. Metode
-yang benar-benar tersedia mengikuti aktivasi akun merchant Midtrans. Jika Midtrans tidak tersedia atau
-transaksi gagal/kedaluwarsa, donatur dapat beralih ke transfer manual sebagai
-cadangan. Isi `DONATION_BANK_NAME`, `DONATION_BANK_ACCOUNT_NUMBER`, dan
-`DONATION_BANK_ACCOUNT_NAME` untuk mengaktifkan instruksi transfer manual;
-bukti transfer manual tetap harus diverifikasi admin. Transaksi Midtrans yang
-masih aktif atau statusnya belum dapat dipastikan tidak menawarkan opsi manual
-agar donatur tidak membayar dua kali.
+Migrasi `2026_12_19_142625_remove_midtrans_data_from_donations_table` menghapus
+seluruh baris donasi dengan metode Midtrans, termasuk transaksi yang sudah
+berhasil, lalu menghapus kolom integrasi Midtrans. Donasi transfer manual tidak
+dihapus. Ulasan pada transaksi Midtrans ikut terhapus dan total terkumpul
+program dapat berubah. Backup database sebelum menjalankan `php artisan
+migrate`; baris yang dihapus tidak dapat dipulihkan melalui rollback migrasi.
 
-Admin dapat memantau transaksi tertunda melalui filter **Menunggu** di halaman
-Donasi Masuk. Daftar menampilkan status Midtrans dan lamanya transaksi
-menunggu; transaksi Midtrans tidak dapat disetujui secara manual.
-Donatur dapat melanjutkan pembayaran yang masih tertunda dan mengirim satu ulasan
-setelah pembayaran berhasil. Donasi transfer manual lama tetap memerlukan bukti
-dan verifikasi admin.
+Admin memverifikasi bukti transfer dari halaman **Donasi Masuk**. Donatur dapat
+mengirim satu ulasan setelah donasi berhasil diverifikasi. Sebelum mengonfirmasi,
+cocokkan nominal dan rekening tujuan dengan mutasi rekening resmi; gambar bukti
+transfer saja bukan konfirmasi bahwa dana sudah masuk. Jika bukti tidak valid,
+admin dapat meminta bukti ulang dengan alasan. Donatur dapat mengunggah bukti
+pengganti, sementara donasi tetap berstatus `pending` sampai diverifikasi.
 
 Akun yang mendaftar mendapat peran `donor`. Untuk memberi akses admin, daftarkan
 akun terlebih dahulu, lalu ubah perannya melalui Tinker:
@@ -133,8 +127,7 @@ php artisan tinker --execute="App\Models\User::where('email', 'admin@example.com
 ```
 
 Rute dashboard donatur memerlukan login. Semua rute di bawah `/admin` memerlukan
-login dan peran admin. Pembayaran Midtrans tidak dapat ditandai berhasil secara
-manual oleh admin; statusnya diperbarui melalui notifikasi payment gateway.
+login dan peran admin.
 
 ## Alur Branch, Pull Request, dan Merge
 

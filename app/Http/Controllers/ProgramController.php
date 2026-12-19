@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PaymentMethod;
 use App\Models\Program;
+use Illuminate\Contracts\View\View;
 
 class ProgramController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         $programs = Program::active()
             ->withRaised()
@@ -17,13 +19,18 @@ class ProgramController extends Controller
         return view('program.index', compact('programs'));
     }
 
-    public function show($id)
+    public function show(int $id): View
     {
         $program = Program::active()
             ->withRaised()
             ->findOrFail($id)
             ->toDetail();
+        $paymentMethods = PaymentMethod::active()
+            ->orderBy('type')
+            ->orderBy('name')
+            ->get();
+        $manualTransferConfigured = $paymentMethods->isNotEmpty();
 
-        return view('program.show', compact('program'));
+        return view('program.show', compact('program', 'paymentMethods', 'manualTransferConfigured'));
     }
 }
