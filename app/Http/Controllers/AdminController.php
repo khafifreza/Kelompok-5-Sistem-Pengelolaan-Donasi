@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProgramRequest;
+use App\Models\Category;
 use App\Models\Distribution;
 use App\Models\Donation;
 use App\Models\Program;
@@ -90,10 +91,11 @@ class AdminController extends Controller
         $search = is_string($querySearch) ? trim($querySearch) : '';
         $status = $request->query('status');
         $queryCategory = $request->query('category');
-        $category = is_string($queryCategory) ? trim($queryCategory) : '';
-        $categories = Program::CATEGORIES;
+        $category = is_string($queryCategory) && ctype_digit($queryCategory) ? (int) $queryCategory : null;
+        $categories = Category::orderBy('name')->get();
 
         $programs = Program::query()
+            ->with('category')
             ->withRaised()
             ->withCount('donations')
             ->when($search !== '', fn ($query) => $query->where('title', 'like', "%{$search}%"))
@@ -101,7 +103,7 @@ class AdminController extends Controller
                 in_array($status, [Program::STATUS_ACTIVE, Program::STATUS_CLOSED], true),
                 fn ($query) => $query->where('status', $status),
             )
-            ->when($category !== '' && in_array($category, $categories, true), fn ($query) => $query->where('category', $category))
+            ->when($category !== null, fn ($query) => $query->where('category_id', $category))
             ->latest()
             ->paginate(10)
             ->withQueryString();

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
 use App\Models\Program;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -110,9 +111,12 @@ class DatabaseSeeder extends Seeder
                 'description' => 'Menanam pohon dan membangun ruang hijau untuk mengurangi risiko banjir.',
             ],
         ] as $program) {
+            $category = Category::firstOrCreate(['name' => $program['category']]);
+            unset($program['category']);
+
             Program::updateOrCreate(
                 ['title' => $program['title']],
-                $program + ['status' => Program::STATUS_ACTIVE],
+                $program + ['category_id' => $category->id, 'status' => Program::STATUS_ACTIVE],
             );
         }
 

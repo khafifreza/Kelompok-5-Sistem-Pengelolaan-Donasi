@@ -13,6 +13,7 @@ class HomeController extends Controller
     public function index(): View
     {
         $programs = Program::active()
+            ->with('category')
             ->withRaised()
             ->get()
             ->map(fn (Program $program) => $program->toCard())
