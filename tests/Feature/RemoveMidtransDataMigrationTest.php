@@ -28,7 +28,7 @@ class RemoveMidtransDataMigrationTest extends TestCase
 
         $program = Program::create([
             'title' => 'Program Uji',
-            'category' => 'Pendidikan',
+            'category_id' => \App\Models\Category::where('name', 'Pendidikan')->value('id'),
             'description' => 'Bantuan pendidikan.',
             'image' => 'https://example.com/program.jpg',
             'target_amount' => 1000000,

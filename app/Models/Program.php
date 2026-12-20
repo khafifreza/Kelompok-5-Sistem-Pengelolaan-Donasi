@@ -5,32 +5,28 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-#[Fillable(['title', 'category', 'description', 'image', 'target_amount', 'status'])]
+#[Fillable(['title', 'category_id', 'description', 'image', 'target_amount', 'status'])]
 class Program extends Model
 {
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_CLOSED = 'closed';
 
-    public const CATEGORIES = [
-        'Pendidikan',
-        'Kemanusiaan',
-        'Kesehatan',
-        'Lingkungan',
-        'Bencana',
-        'Ekonomi',
-        'Sosial',
-    ];
-
     protected function casts(): array
     {
         return [
             'target_amount' => 'integer',
         ];
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
     }
 
     public function donations(): HasMany
@@ -103,7 +99,7 @@ class Program extends Model
         return [
             'id' => $this->id,
             'title' => $this->title,
-            'category' => $this->category,
+            'category' => $this->category->name,
             'progress' => $this->progressPercent(),
             'raised' => self::rupiah($this->raisedAmount()),
             'target' => self::rupiah($this->target_amount),

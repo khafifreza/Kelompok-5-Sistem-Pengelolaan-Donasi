@@ -280,7 +280,7 @@ class AdminPaymentMethodTest extends TestCase
     {
         return [
             'title' => 'Program Pendidikan',
-            'category' => 'Pendidikan',
+            'category_id' => \App\Models\Category::where('name', 'Pendidikan')->value('id'),
             'description' => 'Dukungan pendidikan untuk anak-anak.',
             'image' => 'https://example.com/program.jpg',
             'target_amount' => 120000000,

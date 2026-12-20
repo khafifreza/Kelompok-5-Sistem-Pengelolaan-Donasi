@@ -23,7 +23,7 @@
             <select class="form-control-custom" name="category" aria-label="Filter kategori">
                 <option value="">Semua Kategori</option>
                 @foreach($categories as $programCategory)
-                    <option value="{{ $programCategory }}" @selected($category === $programCategory)>{{ $programCategory }}</option>
+                    <option value="{{ $programCategory->id }}" @selected($category === $programCategory->id)>{{ $programCategory->name }}</option>
                 @endforeach
             </select>
             <select class="form-control-custom" name="status" aria-label="Filter status">
@@ -32,7 +32,7 @@
                 <option value="closed" @selected($status === 'closed')>Ditutup</option>
             </select>
             <button type="submit" class="btn btn-outline-custom">Filter</button>
-            @if($search !== '' || $category !== '' || $status !== '')
+            @if($search !== '' || $category !== null || $status !== '')
                 <a class="btn btn-ghost" href="{{ route('admin.program') }}">Reset</a>
             @endif
         </div>
@@ -51,7 +51,7 @@
                 <div class="program-admin-info">
                     <h4>{{ $program->title }}</h4>
                     <div class="program-admin-meta">
-                        <span class="badge-category">{{ $program->category }}</span>
+                        <span class="badge-category">{{ $program->category->name }}</span>
                         @if($program->status === 'active')
                             <span class="status-badge berhasil">Aktif</span>
                         @else
@@ -114,13 +114,13 @@
                 </div>
                 <div class="form-group-custom">
                     <label for="create-category">Kategori</label>
-                    <select id="create-category" name="category" class="form-control-custom" required>
-                        <option value="" disabled @selected(old('category') === null || old('category') === '')>Pilih kategori</option>
+                    <select id="create-category" name="category_id" class="form-control-custom" required>
+                        <option value="" disabled @selected(old('category_id') === null || old('category_id') === '')>Pilih kategori</option>
                         @foreach($categories as $programCategory)
-                            <option value="{{ $programCategory }}" @selected(old('_form') === 'program-create' && old('category') === $programCategory)>{{ $programCategory }}</option>
+                            <option value="{{ $programCategory->id }}" @selected(old('_form') === 'program-create' && (int) old('category_id') === $programCategory->id)>{{ $programCategory->name }}</option>
                         @endforeach
                     </select>
-                    @error('category') <small class="text-danger" role="alert">{{ $message }}</small> @enderror
+                    @error('category_id') <small class="text-danger" role="alert">{{ $message }}</small> @enderror
                 </div>
                 <div class="form-group-custom">
                     <label for="create-target">Target Donasi (Rp)</label>
@@ -170,12 +170,12 @@
                     </div>
                     <div class="form-group-custom">
                         <label for="edit-category-{{ $program->id }}">Kategori</label>
-                        <select id="edit-category-{{ $program->id }}" name="category" class="form-control-custom" required>
+                        <select id="edit-category-{{ $program->id }}" name="category_id" class="form-control-custom" required>
                             @foreach($categories as $programCategory)
-                                <option value="{{ $programCategory }}" @selected(($isEditError ? old('category', $program->category) : $program->category) === $programCategory)>{{ $programCategory }}</option>
+                                <option value="{{ $programCategory->id }}" @selected((int) ($isEditError ? old('category_id', $program->category_id) : $program->category_id) === $programCategory->id)>{{ $programCategory->name }}</option>
                             @endforeach
                         </select>
-                        @if($isEditError) @error('category') <small class="text-danger" role="alert">{{ $message }}</small> @enderror @endif
+                        @if($isEditError) @error('category_id') <small class="text-danger" role="alert">{{ $message }}</small> @enderror @endif
                     </div>
                     <div class="form-group-custom">
                         <label for="edit-target-{{ $program->id }}">Target Donasi (Rp)</label>

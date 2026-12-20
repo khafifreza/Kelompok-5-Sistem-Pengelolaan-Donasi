@@ -11,6 +11,7 @@ class ProgramController extends Controller
     public function index(): View
     {
         $programs = Program::active()
+            ->with('category')
             ->withRaised()
             ->get()
             ->map(fn (Program $program) => $program->toCard())
@@ -22,6 +23,7 @@ class ProgramController extends Controller
     public function show(int $id): View
     {
         $program = Program::active()
+            ->with('category')
             ->withRaised()
             ->findOrFail($id)
             ->toDetail();

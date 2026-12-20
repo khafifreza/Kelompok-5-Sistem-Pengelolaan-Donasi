@@ -94,7 +94,7 @@ class ValidationErrorHandlingTest extends TestCase
     {
         return [
             'title' => 'Program Pendidikan',
-            'category' => 'Pendidikan',
+            'category_id' => \App\Models\Category::where('name', 'Pendidikan')->value('id'),
             'description' => 'Bantuan pendidikan.',
             'target_amount' => 1000000,
             'status' => Program::STATUS_ACTIVE,
