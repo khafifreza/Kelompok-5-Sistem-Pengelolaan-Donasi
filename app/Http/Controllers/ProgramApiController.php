@@ -12,6 +12,7 @@ class ProgramApiController extends Controller
     public function index(): AnonymousResourceCollection
     {
         $programs = Program::active()
+            ->with('category')
             ->withRaised()
             ->orderBy('id')
             ->get();
@@ -22,6 +23,7 @@ class ProgramApiController extends Controller
     public function show(int $id): JsonResource
     {
         $program = Program::active()
+            ->with('category')
             ->withRaised()
             ->findOrFail($id);
 

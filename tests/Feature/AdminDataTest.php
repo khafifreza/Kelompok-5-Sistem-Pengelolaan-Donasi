@@ -122,12 +122,12 @@ class AdminDataTest extends TestCase
             ->post(route('admin.programs.store'), [
                 '_form' => 'program-create',
                 'title' => '',
-                'category' => '',
+                'category_id' => '',
                 'description' => '',
                 'target_amount' => 1000,
             ])
             ->assertRedirect()
-            ->assertSessionHasErrors(['title', 'category', 'description', 'target_amount'])
+            ->assertSessionHasErrors(['title', 'category_id', 'description', 'target_amount'])
             ->assertSessionHasErrors(['title' => 'Nama program wajib diisi.']);
 
         $this->assertDatabaseCount('programs', 0);
@@ -139,10 +139,10 @@ class AdminDataTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.programs.store'), $this->programData([
-                'category' => 'Kategori Tidak Tersedia',
+                'category_id' => 999999,
             ]))
             ->assertRedirect()
-            ->assertSessionHasErrors(['category' => 'Kategori program yang dipilih tidak valid.']);
+            ->assertSessionHasErrors(['category_id' => 'Kategori program yang dipilih tidak valid.']);
 
         $this->assertDatabaseCount('programs', 0);
     }
@@ -222,14 +222,14 @@ class AdminDataTest extends TestCase
         Program::create($this->programData());
         Program::create($this->programData([
             'title' => 'Program Kesehatan',
-            'category' => 'Kesehatan',
+            'category_id' => \App\Models\Category::where('name', 'Kesehatan')->value('id'),
             'status' => Program::STATUS_CLOSED,
         ]));
 
         $this->actingAs($admin)
             ->get(route('admin.program', [
                 'q' => 'Pendidikan',
-                'category' => 'Pendidikan',
+                'category_id' => \App\Models\Category::where('name', 'Pendidikan')->value('id'),
                 'status' => Program::STATUS_ACTIVE,
             ]))
             ->assertOk()
@@ -312,7 +312,7 @@ class AdminDataTest extends TestCase
     {
         return array_merge([
             'title' => 'Program Pendidikan',
-            'category' => 'Pendidikan',
+            'category_id' => \App\Models\Category::where('name', 'Pendidikan')->value('id'),
             'description' => 'Bantuan pendidikan untuk anak.',
             'image' => 'https://example.com/program.jpg',
             'target_amount' => 120000000,

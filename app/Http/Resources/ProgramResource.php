@@ -16,7 +16,7 @@ class ProgramResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
-            'category' => $this->category,
+            'category' => $this->category->name,
             'description' => $this->description,
             'image' => $this->imageUrl(),
             'target_amount' => $this->target_amount,
